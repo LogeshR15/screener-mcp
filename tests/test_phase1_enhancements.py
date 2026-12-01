@@ -244,3 +244,50 @@ def test_derived_never_invents_values():
     pl = [{"label": "Net Profit", "values": [10.0, -2.0]}]
     conv = derived.cash_flow_derived(["Mar 2025", "Mar 2026"], cf, ["Mar 2025", "Mar 2026"], pl)
     assert conv[0]["values"] == [1.2, None]  # no ratio over a loss
+
+
+# ─── Screener Dec 2026 layout: inline peer table, "Broad Industry" breadcrumb ─
+
+PEERS = (Path(__file__).parent / "fixtures" / "tcs_peers_section.html").read_text(encoding="utf-8")
+
+
+def test_inline_peer_table_parses_clean_values():
+    from screener_mcp.parsers.company import parse_peers_inline
+
+    rows, insights = parse_peers_inline(PEERS)
+    assert [r["Name"] for r in rows] == ["TCS", "Infosys"]
+    tcs = rows[0]
+    assert tcs["P/E"] and tcs["CMP Rs."] and tcs["Mar Cap Rs.Cr."] and tcs["ROCE"]
+    # tooltip text must not leak into names or values
+    assert all(len(v) < 20 for v in tcs.values())
+    assert "BFSI Mix" in insights and insights["BFSI Mix"] == "BFSI vertical revenue share"
+    assert "50M+ Clients" in insights  # unit caption "clients" isn't appended twice
+
+
+def test_broad_industry_breadcrumb_counts_as_sector():
+    from screener_mcp.core.indices import sector_index_for
+    from screener_mcp.parsers.company import parse_overview, sector_breadcrumb
+
+    assert sector_breadcrumb(PEERS) == {"Broad Industry": "IT - Software",
+                                        "Industry": "Computers - Software & Consulting"}
+    sectors = parse_overview(PEERS)["sectors"]
+    assert sectors == ["IT - Software", "Computers - Software & Consulting"]
+    assert sector_index_for(sectors)[0] == "it"
+
+
+async def test_peers_data_prefers_inline_table_and_skips_ajax(monkeypatch):
+    class NoNetwork:
+        async def get_html(self, path, params=None):
+            raise AssertionError("the AJAX peers endpoint should not be called when the page has the table")
+
+    async def fake_client():
+        return NoNetwork()
+
+    monkeypatch.setattr(ct, "get_client", fake_client)
+    page = cp.CompanyPage(requested_symbol="TCS", symbol="TCS", financial_type="consolidated", html=PEERS)
+    data, missing, reason = await ct.peers_data(page)
+    assert missing == [] and reason is None
+    assert data["columns"][0] == "Name" and len(data["rows"]) == 2
+    assert isinstance(data["rows"][0]["P/E"], float)
+    assert data["sector_context"]["Broad Industry"] == "IT - Software"
+    assert "BFSI Mix" in data["industry_kpi_columns"]

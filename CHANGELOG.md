@@ -27,6 +27,15 @@
   interest coverage, FCF margin and cash conversion.
 
 ### Fixed
+- **Peer comparison failed with HTTP 405.** Screener now renders the peer
+  table inside the company page and its old AJAX endpoint rejects requests.
+  `get_peer_comparison` (and `get_full_analysis`) read the inline table first
+  and keep the endpoint only as a fallback. The table's industry-specific KPI
+  columns (e.g. BFSI mix and attrition for IT services) come through, with
+  their descriptions in `data.industry_kpi_columns`.
+- **Sector benchmark not found** (`compare_to_sector` mapped TCS to no
+  index): Screener's breadcrumb changed from "Sector › Industry" to
+  "Broad Industry › Industry". Both are now read.
 - **Consolidated → standalone fallback stopped working** for companies without
   subsidiaries (e.g. MSUMI), so the overview came back with price, market cap
   and every ratio missing. Screener now fills their consolidated page with

@@ -35,6 +35,8 @@ from ..parsers.company import (
     parse_shareholding,
     parse_peers,
     parse_peers_ajax,
+    parse_peers_inline,
+    sector_breadcrumb,
     parse_pros_cons,
     parse_warehouse_id,
     pledged_pct,
@@ -407,14 +409,19 @@ async def get_shareholding(symbol: str, quarters: int = SHAREHOLDING_QUARTERS) -
 
 async def peers_data(page: CompanyPage) -> tuple[dict, list[str], str | None]:
     """Peer table → (data, missing, reason)."""
-    client = await get_client()
-    # Screener.in's real peer table is loaded client-side via an AJAX call
-    # keyed on the company's "warehouse id" (distinct from its numeric id):
-    #   GET /api/company/{warehouse_id}/peers/
-    warehouse_id = parse_warehouse_id(page.html)
-    peers: list[dict[str, str]] = []
-    if warehouse_id:
-        peers = parse_peers_ajax(await client.get_html(f"/api/company/{warehouse_id}/peers/"))
+    # Since Dec 2026 Screener renders the peer table in the page itself; the
+    # old AJAX endpoint (GET /api/company/{warehouse_id}/peers/) now answers
+    # 405. Read the inline table first and keep the AJAX call as a fallback.
+    peers, insights = parse_peers_inline(page.html)
+    warnings: list[str] = []
+    if not peers:
+        warehouse_id = parse_warehouse_id(page.html)
+        if warehouse_id:
+            try:
+                client = await get_client()
+                peers = parse_peers_ajax(await client.get_html(f"/api/company/{warehouse_id}/peers/"))
+            except Exception as e:
+                warnings.append(f"Screener's peer endpoint failed ({type(e).__name__}).")
     if not peers:
         peers = parse_peers(page.html)
 
@@ -427,10 +434,15 @@ async def peers_data(page: CompanyPage) -> tuple[dict, list[str], str | None]:
         "columns": columns,
         "rows": [{c: _num_or_raw(r.get(c)) if c != "Name" else r.get(c) for c in columns} for r in rows],
     }
+    if insights:
+        data["industry_kpi_columns"] = insights
+    breadcrumb = sector_breadcrumb(page.html)
+    if breadcrumb and not sectors:
+        data["sector_context"] = breadcrumb
     if sectors:
         data["sector_context"] = {s["Sector Level"]: s["Name"] for s in sectors}
     if not rows:
-        return data, ["peers"], "Screener.in's peer-comparison endpoint returned no rows."
+        return data, ["peers"], " ".join(["Screener.in's page has no peer-comparison rows.", *warnings])
     return data, [], None
 
 
