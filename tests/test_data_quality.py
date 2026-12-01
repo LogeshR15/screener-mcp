@@ -926,6 +926,51 @@ async def test_estimates_ignore_placeholder_zeros_and_stale_years(monkeypatch):
     assert y["revenue_estimate_cr"] == 37482 and y["forward_pe"] == 35.1 and y["eps_growth_pct"] == 18.0
 
 
+async def test_estimates_add_quarters_revisions_and_surprises(monkeypatch):
+    class FakeYahoo:
+        async def quote_summary(self, ticker, modules):
+            assert "earningsHistory" in modules
+            return {
+                "earningsTrend": {"trend": [
+                    {"period": "0q", "endDate": "2099-12-31",
+                     "earningsEstimate": {"avg": {"raw": 38.3}, "growth": {"raw": 0.047}, "yearAgoEps": {"raw": 36.6}},
+                     "revenueEstimate": {"avg": {"raw": 7.3e11}},
+                     "epsTrend": {"current": {"raw": 38.3}, "7daysAgo": {"raw": 38.3}, "30daysAgo": {"raw": 39.0},
+                                  "60daysAgo": {}, "90daysAgo": {"raw": 40.0}},
+                     "epsRevisions": {"upLast7days": {"raw": 1}, "downLast7Days": {"raw": 4},
+                                      "upLast30days": {"raw": 2}, "downLast30days": {"raw": 6}}},
+                    {"period": "-1q", "endDate": "2099-09-30", "earningsEstimate": {"avg": {"raw": 1}}},
+                ]},
+                "earningsHistory": {"history": [
+                    {"epsActual": {"raw": 38.37}, "epsEstimate": {"raw": 38.07}, "surprisePercent": {"raw": 0.0079},
+                     "quarter": {"raw": 1790726400, "fmt": "2026-09-30"}},
+                    {"epsActual": {"raw": 30.0}, "epsEstimate": {"raw": 33.0}, "surprisePercent": {"raw": -0.0909},
+                     "quarter": {"raw": 1782777600, "fmt": "2026-06-30"}},
+                    {"epsActual": {}, "epsEstimate": {"raw": 1.0}},
+                ]},
+            }
+
+    monkeypatch.setattr(rt, "get_yahoo_client", lambda: FakeYahoo())
+    est = await rt._estimates("TCS.NS", 3100.0)
+    assert est["years"] == [] and [q["period"] for q in est["quarters"]] == ["current quarter"]
+    q = est["quarters"][0]
+    assert "forward_pe" not in q and q["eps_growth_pct"] == 4.7 and q["revenue_estimate_cr"] == 73000
+    rt_ = q["revision_trend"]
+    assert rt_["change_since_oldest_pct"] == -4.25 and rt_["direction"] == "down"
+    assert rt_["analysts_revising_down_7d"] == 4 and rt_["eps_60d_ago"] is None
+    assert [(s["quarter_end"], s["result"]) for s in est["earnings_surprises"]] == [
+        ("2026-09-30", "in line"), ("2026-06-30", "miss")]
+
+
+async def test_estimates_none_when_yahoo_has_nothing(monkeypatch):
+    class FakeYahoo:
+        async def quote_summary(self, ticker, modules):
+            return {"earningsTrend": {"trend": []}, "earningsHistory": {"history": []}}
+
+    monkeypatch.setattr(rt, "get_yahoo_client", lambda: FakeYahoo())
+    assert await rt._estimates("TINY.NS", 10.0) is None
+
+
 def test_order_matching_skips_non_orders_and_reads_amounts():
     assert rt._ORDER_RE.search(rt._NOT_ORDERS_RE.sub(" ", "Company has informed the Exchange about Bagging of orders"))
     assert not rt._ORDER_RE.search(rt._NOT_ORDERS_RE.sub(" ", "The Exchange, in order to ensure price discovery"))

@@ -308,13 +308,68 @@ def _within(date_str: str, days: int) -> bool:
     return True
 
 
+_PERIOD_LABELS = {"0q": "current quarter", "+1q": "next quarter",
+                  "0y": "current fiscal year", "+1y": "next fiscal year"}
+
+
+def _pct(v: Optional[float]) -> Optional[float]:
+    return round(v * 100, 1) if v is not None else None
+
+
+def _revision_trend(t: dict) -> Optional[dict]:
+    """How the consensus EPS has moved over 7-90 days, plus Yahoo's count of
+    analysts revising up or down. None when Yahoo carries no trend."""
+    trend, revs = t.get("epsTrend") or {}, t.get("epsRevisions") or {}
+    current = raw(trend, "current")
+    then = {k: raw(trend, f"{k}Ago") for k in ("7days", "30days", "60days", "90days")}
+    if not current or not any(then.values()):
+        return None
+    oldest = next((then[k] for k in ("90days", "60days", "30days", "7days") if then[k]), None)
+    change = round((current / oldest - 1) * 100, 2) if oldest else None
+    # Yahoo spells the 7-day "down" key both ways depending on the ticker.
+    down_7 = raw(revs, "downLast7days")
+    if down_7 is None:
+        down_7 = raw(revs, "downLast7Days")
+    return {
+        "eps_now": round(current, 2),
+        "eps_7d_ago": then["7days"], "eps_30d_ago": then["30days"],
+        "eps_60d_ago": then["60days"], "eps_90d_ago": then["90days"],
+        "change_since_oldest_pct": change,
+        "direction": None if change is None else "up" if change > 1 else "down" if change < -1 else "flat",
+        "analysts_revising_up_7d": raw(revs, "upLast7days"),
+        "analysts_revising_down_7d": down_7,
+        "analysts_revising_up_30d": raw(revs, "upLast30days"),
+        "analysts_revising_down_30d": raw(revs, "downLast30days"),
+    }
+
+
+def _surprises(history: dict) -> list[dict]:
+    """Reported EPS against the consensus going into each of the last quarters."""
+    out = []
+    for h in (history or {}).get("history", []):
+        actual, estimate = raw(h, "epsActual"), raw(h, "epsEstimate")
+        if actual is None or not estimate:
+            continue
+        quarter = (h.get("quarter") or {}).get("fmt") if isinstance(h.get("quarter"), dict) else None
+        surprise = _pct(raw(h, "surprisePercent"))
+        out.append({
+            "quarter_end": quarter,
+            "eps_estimate": round(estimate, 2),
+            "eps_actual": round(actual, 2),
+            "surprise_pct": surprise,
+            "result": None if surprise is None else "beat" if surprise > 1 else "miss" if surprise < -1 else "in line",
+        })
+    return out
+
+
 async def _estimates(ticker: str, price: Optional[float]) -> Optional[dict]:
-    summary = await get_yahoo_client().quote_summary(ticker, ["earningsTrend"])
+    summary = await get_yahoo_client().quote_summary(ticker, ["earningsTrend", "earningsHistory"])
     trends = (summary or {}).get("earningsTrend", {}).get("trend", [])
-    years = []
+    years, quarters = [], []
     today = datetime.now().strftime("%Y-%m-%d")
     for t in trends:
-        if t.get("period") not in ("0y", "+1y"):
+        period = t.get("period")
+        if period not in _PERIOD_LABELS:
             continue
         # Uncovered stocks come back with placeholder zeros and a stale fiscal year.
         if t.get("endDate") and t["endDate"] < today:
@@ -323,18 +378,41 @@ async def _estimates(ticker: str, price: Optional[float]) -> Optional[dict]:
         eps_avg = raw(eps, "avg") or None
         if not eps_avg and not raw(rev, "avg"):
             continue
-        years.append({
-            "period": "current fiscal year" if t["period"] == "0y" else "next fiscal year",
-            "fiscal_year_end": t.get("endDate"),
+        growth = raw(eps, "growth") if raw(eps, "growth") is not None else raw(t, "growth")
+        entry = {
+            "period": _PERIOD_LABELS[period],
+            "period_end": t.get("endDate"),
             "eps_estimate": round(eps_avg, 2) if eps_avg else None,
             "eps_low": raw(eps, "low"), "eps_high": raw(eps, "high"),
-            "eps_growth_pct": round(raw(t, "growth") * 100, 1) if raw(t, "growth") is not None else None,
+            "eps_year_ago": raw(eps, "yearAgoEps"),
+            "eps_growth_pct": _pct(growth),
             "eps_analysts": raw(eps, "numberOfAnalysts"),
             "revenue_estimate_cr": round(raw(rev, "avg") / 1e7, 0) if raw(rev, "avg") else None,
-            "revenue_growth_pct": round(raw(rev, "growth") * 100, 1) if raw(rev, "growth") is not None else None,
-            "forward_pe": round(price / eps_avg, 1) if price and eps_avg and eps_avg > 0 else None,
-        })
-    return {"source": f"Yahoo Finance analyst estimates for {ticker}", "years": years} if years else None
+            "revenue_growth_pct": _pct(raw(rev, "growth")),
+            "revision_trend": _revision_trend(t),
+        }
+        if period.endswith("y"):
+            entry["fiscal_year_end"] = entry["period_end"]
+            entry["forward_pe"] = round(price / eps_avg, 1) if price and eps_avg and eps_avg > 0 else None
+            years.append(entry)
+        else:
+            quarters.append(entry)
+    surprises = _surprises((summary or {}).get("earningsHistory"))
+    if not (years or quarters or surprises):
+        return None
+    return {
+        "source": f"Yahoo Finance analyst estimates for {ticker}",
+        "years": years,
+        "quarters": quarters,
+        "earnings_surprises": surprises,
+        "notes": [
+            "revision_trend: consensus EPS now vs 7-90 days ago, and how many analysts revised up or down. "
+            "Yahoo's revision counts for Indian stocks are sometimes inconsistent across windows; weigh the "
+            "EPS change more than the counts.",
+            "earnings_surprises compare reported EPS (Yahoo's basis, may differ from Screener's) with the "
+            "consensus before each result.",
+        ],
+    }
 
 
 async def _filings(nse_symbol: str, days: int) -> tuple[list[dict], list[dict]]:

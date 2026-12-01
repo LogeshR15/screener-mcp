@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Added
+- **More quarters:** `get_quarterly_results` and `get_shareholding_pattern`
+  take a `quarters` parameter (default 8, max 20) and return every quarter
+  Screener's page has (usually 12–13). `data.quarters_note` says when the page
+  has fewer than asked.
+- **Estimate revisions, quarterly estimates and earnings surprises** in
+  `get_forward_outlook`: current and next quarter EPS/revenue consensus
+  alongside the fiscal years, a `revision_trend` per period (consensus EPS now
+  vs 7/30/60/90 days ago, analysts revising up/down), and
+  `earnings_surprises` for the last 4 quarters (beat / miss / in line).
+- **News classification:** `get_recent_news` tags each headline with an
+  `event_type` (results, regulatory_legal, m_and_a, management_change,
+  credit_rating, broker_call, order_win, fund_raise, dividend_buyback,
+  capex_expansion, stock_move, other) and `importance`, counts them in
+  `by_event_type`, and takes an optional `event_type` filter.
+- **Corporate actions:** `get_company_announcements(symbol,
+  "corporate_actions")` returns dividends (interim / final / special, ₹ per
+  share), bonuses, splits, buybacks, rights and demergers with ex and record
+  dates from NSE, plus upcoming actions and dividend per share by fiscal year.
+- **Common-size and derived metrics:** `get_financials(..., view="common_size")`
+  returns the P&L as % of sales or the balance sheet as % of total assets.
+  `profit_loss` and `cash_flow` also return `data.derived`: net margin,
+  interest coverage, FCF margin and cash conversion.
+
 ### Fixed
 - **Consolidated → standalone fallback stopped working** for companies without
   subsidiaries (e.g. MSUMI), so the overview came back with price, market cap
