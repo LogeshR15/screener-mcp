@@ -85,6 +85,13 @@ async def financial_tables():
     env = await server.get_quarterly_results("TCS")
     q = _ok(env, "quarterly results")
     _check(env["status"] == "ok" and q.get("quarters"), f"quarterly results {env['status']}: {env.get('reason')}")
+    q12 = _ok(await server.get_quarterly_results("TCS", quarters=12), "12 quarters")
+    _check(len(q12["quarters"]) >= 12, f"Screener page now shows fewer than 12 quarters: {q12['quarters']}")
+    cs = _ok(await server.get_financials("TCS", "balance_sheet", view="common_size"), "common size")
+    _check(cs.get("view") == "common_size" and cs["rows"], "common-size balance sheet empty")
+    cf = _ok(await server.get_financials("TCS", "cash_flow"), "cash flow")
+    _check(any(r["label"].startswith("Cash conversion") for r in cf.get("derived", [])),
+           "derived cash conversion missing (cash flow or P&L row labels changed?)")
 
 
 async def symbol_resolution():
@@ -121,11 +128,15 @@ async def peers():
 async def nse_announcements():
     d = _ok(await server.get_company_announcements("TCS", days=90), "NSE announcements")
     _check(d.get("total_announcements_fetched", 0) > 0, "NSE returned no announcements for TCS")
+    ca = _ok(await server.get_company_announcements("ITC", "corporate_actions"), "corporate actions")
+    _check(ca["by_type"].get("dividend", 0) >= 3 and ca["dividends_by_fiscal_year"],
+           f"NSE corporate actions not parsed for ITC: {ca.get('by_type')}")
 
 
 async def news_feed():
     d = _ok(await server.get_recent_news("TCS", days=14), "news")
     _check(d.get("count", 0) > 0, "Google News returned no TCS headlines in 14 days")
+    _check(all(a.get("event_type") and a.get("importance") for a in d["articles"]), "news headlines not classified")
 
 
 async def analyst_consensus():
@@ -170,6 +181,10 @@ async def sector_theme():
 async def forward_outlook():
     d = _ok(await server.get_forward_outlook("BEL", include_earnings_call=False), "forward outlook")
     _check(d.get("analyst_estimates") and d["analyst_estimates"]["years"], "no BEL analyst estimates")
+    est = d["analyst_estimates"]
+    _check(est.get("quarters") and est.get("earnings_surprises"),
+           "Yahoo quarterly estimates or earnings history missing for BEL")
+    _check(any(y.get("revision_trend") for y in est["years"]), "Yahoo EPS revision trend missing for BEL")
 
 
 HARD = [overview_consolidated, overview_standalone_fallback, financial_tables, symbol_resolution,

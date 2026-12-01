@@ -152,7 +152,9 @@ def parse_overview(html: str) -> dict[str, Any]:
     # the peer-comparison section as <a href="/market/…" title="Sector|Industry">)
     sectors = []
     for a in soup.select('a[href*="/market/"]'):
-        if a.get("title", "") in {"Sector", "Industry"}:
+        # Screener's breadcrumb titles were "Sector › Industry" and became
+        # "Broad Industry › Industry" (Dec 2026); accept both.
+        if a.get("title", "") in {"Sector", "Broad Sector", "Broad Industry", "Industry"}:
             text = _clean(a.get_text())
             if text and text not in sectors:
                 sectors.append(text)
@@ -351,6 +353,80 @@ def parse_peers_ajax(html: str) -> list[dict[str, str]]:
         row = {h: (cells[i] if i < len(cells) else "") for i, h in enumerate(headers)}
         rows.append(row)
     return rows
+
+
+def parse_peers_inline(html: str) -> tuple[list[dict[str, str]], dict[str, str]]:
+    """
+    Parse the peer table Screener renders inside the company page (Dec 2026+).
+
+    The header row sits in <tbody> as <th> cells: a select-all checkbox, the
+    industry name over the company column, optional industry-specific
+    "key insight" KPI columns (e.g. BFSI mix, attrition for IT services), then
+    the standard columns (CMP, P/E, Mar Cap...). Headers and cells carry
+    tooltip text and unit captions that must not leak into the values.
+
+    Returns (rows, insight_columns) where insight_columns maps each KPI
+    column to its tooltip description. Rows use "Name" for the company.
+    """
+    soup = BeautifulSoup(html, "lxml")
+    section = soup.find(id="peers")
+    table = section.find("table") if section else None
+    if not table:
+        return [], {}
+    all_rows = [tr for tr in table.find_all("tr") if tr.find_parent("tfoot") is None]
+    header_row = next((tr for tr in all_rows if tr.find("th")), None)
+    if header_row is None:
+        return [], {}
+
+    headers: list[str] = []
+    insights: dict[str, str] = {}
+    for i, th in enumerate(header_row.find_all("th")):
+        tip = th.select_one(".tooltip")
+        description = _clean(tip.get_text()) if tip else ""
+        if tip:
+            tip.decompose()
+        for el in th.find_all("input"):
+            el.decompose()
+        unit_el = th.select_one(".ink-600")
+        unit = _clean(unit_el.get_text()) if unit_el else ""
+        if unit_el:
+            unit_el.decompose()
+        label = _clean(th.get_text())
+        if i == 1 and label:
+            label = "Name"  # this header holds the industry name, not a column title
+        if label and unit and unit.lower() not in label.lower():
+            label = f"{label} {unit}"
+        if label and th.get("data-column-group") == "key-insights":
+            insights[label] = description
+        headers.append(label)
+
+    rows = []
+    for tr in all_rows:
+        if tr is header_row or not tr.find("td"):
+            continue
+        cells = tr.find_all("td")
+        row: dict[str, str] = {}
+        for h, td in zip(headers, cells):
+            if not h:
+                continue
+            for el in td.select(".tooltip"):
+                el.decompose()
+            row[h] = _clean(td.get_text())
+        if row.get("Name"):
+            rows.append(row)
+    return rows, insights
+
+
+def sector_breadcrumb(html: str) -> dict[str, str]:
+    """{"Broad Industry": "IT - Software", "Industry": "..."} from the peers section."""
+    soup = BeautifulSoup(html, "lxml")
+    section = soup.find(id="peers")
+    out: dict[str, str] = {}
+    for a in (section.select('a[href*="/market/"]') if section else []):
+        title, text = a.get("title", ""), _clean(a.get_text())
+        if title and text and title not in out:
+            out[title] = text
+    return out
 
 
 def parse_peers(html: str) -> list[dict[str, str]]:

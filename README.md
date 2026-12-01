@@ -288,9 +288,9 @@ Grouped by category. See [Example workflows](#example-workflows) for the ones yo
 |------|-------------|:---:|
 | `search_company` | Find company by name or symbol | No |
 | `get_company_overview` | Key ratios, price, 52W range, NSE/BSE codes, about, Screener's pros/cons | No |
-| `get_financials` | P&L (TTM separate) / Balance Sheet / Cash Flow / Ratios incl. year-end P/E, P/B, ROE, debt-to-equity | No |
-| `get_quarterly_results` | Last 8 quarters of results | No |
-| `get_shareholding_pattern` | 8-quarter holding trends per category, promoter-group detection, promoter pledge | No |
+| `get_financials` | P&L (TTM separate) / Balance Sheet / Cash Flow / Ratios incl. year-end P/E, P/B, ROE, debt-to-equity; common-size view; derived net margin, interest coverage, FCF margin, cash conversion | No |
+| `get_quarterly_results` | Quarterly results (8 by default, up to 20 when the page has them) | No |
+| `get_shareholding_pattern` | Holding trends per category (8 quarters by default, up to 20), promoter-group detection, promoter pledge | No |
 | `get_peer_comparison` | Sector peer comparison table | No |
 | `compare_companies` | 2–6 stocks side by side, with point-in-time red flags; interactive dashboard (MCP App) where supported, JSON everywhere | No |
 | `get_full_analysis` | All data combined for deep analysis (same windows as the standalone tools) | No |
@@ -320,7 +320,7 @@ Grouped by category. See [Example workflows](#example-workflows) for the ones yo
 
 | Tool | What it does | Login needed |
 |------|-------------|:---:|
-| `get_company_announcements` | NSE corporate announcements with category filter — incl. `credit_rating` (CRISIL/ICRA/CARE/India Ratings) and `esg_rating` | No |
+| `get_company_announcements` | NSE corporate announcements with category filter — incl. `credit_rating` (CRISIL/ICRA/CARE/India Ratings), `esg_rating` and `corporate_actions` (dividends, bonuses, splits, buybacks with ex-dates) | No |
 | `get_bulk_deals` | NSE bulk deals by company (`symbol`), by investor (`name`), or both | No |
 | `get_insider_trading` | SEBI PIT promoter/KMP/designated-person trade disclosures, no size threshold (both NSE PIT feeds merged) | No |
 
@@ -328,9 +328,9 @@ Grouped by category. See [Example workflows](#example-workflows) for the ones yo
 
 | Tool | What it does | Login needed |
 |------|-------------|:---:|
-| `get_recent_news` | Recent news headlines for a company (Google News), newest first | No |
+| `get_recent_news` | Recent news headlines for a company (Google News), newest first, tagged by event type and importance | No |
 | `get_analyst_targets` | Consensus target price (mean/median/high/low, analyst count, rating split) + broker targets in recent headlines | No |
-| `get_forward_outlook` | Analyst EPS/revenue estimates, order wins and capex filings, management guidance from the latest earnings call | No (`[ai]` for guidance) |
+| `get_forward_outlook` | Analyst EPS/revenue estimates (fiscal years and quarters) with revision trends and earnings surprises, order wins and capex filings, management guidance from the latest earnings call | No (`[ai]` for guidance) |
 | `get_moat_signals` | Revenue share/rank and industry concentration (HHI), plus ROCE, margin and promoter-holding durability | No |
 | `get_commodity_prices` | International benchmark price, period moves, ≈INR price + exposed companies' symbols (incl. wheat; tobacco and wood pulp as exposure-only) | No |
 | `notebook_ai` | Save, read, and AI-summarize research notes locally | No |
