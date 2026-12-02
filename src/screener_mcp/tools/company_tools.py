@@ -351,11 +351,14 @@ async def peers_data(page: CompanyPage) -> tuple[dict, list[str], str | None]:
     client = await get_client()
     # Screener.in's real peer table is loaded client-side via an AJAX call
     # keyed on the company's "warehouse id" (distinct from its numeric id):
-    #   GET /api/company/{warehouse_id}/peers/
+    #   POST /api/company/{warehouse_id}/peers/   (GET returns 405)
     warehouse_id = parse_warehouse_id(page.html)
     peers: list[dict[str, str]] = []
     if warehouse_id:
-        peers = parse_peers_ajax(await client.get_html(f"/api/company/{warehouse_id}/peers/"))
+        peers = parse_peers_ajax(await client.post_html(
+            f"/api/company/{warehouse_id}/peers/",
+            referer=f"https://www.screener.in/company/{page.symbol}/",
+        ))
     if not peers:
         peers = parse_peers(page.html)
 

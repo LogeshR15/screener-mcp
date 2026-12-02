@@ -339,9 +339,19 @@ def parse_peers_ajax(html: str) -> list[dict[str, str]]:
     if not all_rows:
         return []
 
+    # The redesigned table wraps hover descriptions in `.tooltip` spans; drop
+    # them so a cell reads "Asian Paints", not name + a paragraph of blurb.
+    for tip in table.select(".tooltip"):
+        tip.decompose()
+
     headers = [_clean(th.get_text()) for th in all_rows[0].find_all("th")]
     if not headers:
         return []
+    # Column 0 is a row checkbox; column 1 is the company name, but its header
+    # is the industry label (e.g. "Paints & coatings"), so give it a stable key.
+    if len(headers) > 1 and not headers[0]:
+        headers[0] = "S.No."
+        headers[1] = "Name"
 
     rows = []
     for tr in all_rows[1:]:
