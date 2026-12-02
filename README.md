@@ -39,6 +39,10 @@ An MCP (Model Context Protocol) server that gives Claude live access to [Screene
 Requires [uv](https://github.com/astral-sh/uv) — `pip install uv` or `brew install uv`.
 
 ```bash
+# 1. Pre-download the dependencies (one time; the [ai] extra is 1-2GB, so this can take several minutes)
+uvx --from 'screener-mcp[ai]' python -c "import chromadb, pdfplumber, sentence_transformers"
+
+# 2. Register the server (fast now, because everything is cached)
 claude mcp add screener -s user -- uvx --from 'screener-mcp[ai]' screener-mcp
 ```
 
@@ -49,6 +53,8 @@ claude mcp add screener -s user -- uvx screener-mcp
 ```
 
 > **Core vs. `[ai]`:** the base package covers company data, screening, NSE announcements, and portfolio tracking. The `[ai]` extra adds `pdfplumber`, `chromadb`, and `sentence-transformers` (~1–2GB, via torch) to power `ask_company_research` and `search_market_commentary` (and the management-guidance part of `get_forward_outlook`). Without it, those tools return a "not installed" error — everything else works normally.
+
+> **Seeing a timeout or "failed to connect" after `claude mcp add`?** Skipping step 1 is the usual cause. Claude Code checks the server right after you add it, and the first-time `[ai]` download takes longer than its connection timeout. Nothing is broken: the download keeps going in the background. Wait a few minutes, then run `claude mcp list` (or `/mcp` inside Claude Code) and the server should show as connected. To give Claude Code more time on first start, launch it with a longer startup timeout, e.g. `MCP_TIMEOUT=300000 claude` (milliseconds).
 
 Using Claude Desktop instead of Claude Code? See [Claude Desktop setup](#claude-desktop).
 
@@ -144,6 +150,8 @@ Claude (Code / Desktop)
 
 ```bash
 # Full install (company research, screening, documents, everything)
+# Pre-download first so `claude mcp add` doesn't time out (see Quick start)
+uvx --from 'screener-mcp[ai]' python -c "import chromadb, pdfplumber, sentence_transformers"
 claude mcp add screener -s user -- uvx --from 'screener-mcp[ai]' screener-mcp
 
 # Lightweight install (skip document analysis)
