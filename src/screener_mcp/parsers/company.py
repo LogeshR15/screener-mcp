@@ -312,7 +312,7 @@ def parse_warehouse_id(html: str) -> str | None:
 
     This id (distinct from the company's numeric id) is required to call
     Screener.in's AJAX peer-comparison endpoint:
-      GET /api/company/{warehouse_id}/peers/
+      POST /api/company/{warehouse_id}/peers/  (GET returns 405)
     """
     soup = BeautifulSoup(html, "lxml")
     info = soup.find(id="company-info")

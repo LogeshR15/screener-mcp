@@ -67,3 +67,35 @@ def test_search_market_commentary_call_matches_signature():
     assert list(params) == ["question", "symbols", "top_k_per_symbol"]
     src = inspect.getsource(server)
     assert "(question, symbols, True, top_k_per_symbol)" not in src
+
+
+def test_peers_data_degrades_when_endpoint_refuses(monkeypatch):
+    # Logged-out sessions get 403 from the POST-only peers endpoint. That must
+    # come back as "peers missing" with a reason, not an exception, so
+    # get_full_analysis still returns the rest of the report.
+    import asyncio
+
+    import httpx
+
+    from screener_mcp.core.company_page import CompanyPage
+    from screener_mcp.tools import company_tools
+
+    class RefusingClient:
+        logged_in = False
+
+        async def post_html(self, path, referer=""):
+            req = httpx.Request("POST", "https://www.screener.in" + path)
+            raise httpx.HTTPStatusError("403", request=req, response=httpx.Response(403, request=req))
+
+    async def fake_get_client():
+        return RefusingClient()
+
+    monkeypatch.setattr(company_tools, "get_client", fake_get_client)
+    page = CompanyPage(
+        requested_symbol="ASIANPAINT", symbol="ASIANPAINT", financial_type="consolidated",
+        html='<div id="company-info" data-warehouse-id="6594812"></div>',
+    )
+    data, missing, reason = asyncio.run(company_tools.peers_data(page))
+    assert missing == ["peers"]
+    assert data["rows"] == []
+    assert "HTTP 403" in reason and "SCREENER_USERNAME" in reason

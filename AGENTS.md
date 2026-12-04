@@ -18,7 +18,7 @@ Python 3.11+. Work inside a virtualenv.
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install --upgrade pip
 pip install -e ".[dev]"          # core + pytest
-# pip install -e ".[ai]"         # only if touching RAG/document tools (~1–2 GB, pulls torch)
+# pip install -e ".[ai]"         # only if touching RAG/document tools (1–6 GB depending on platform, pulls torch)
 ```
 
 Run these before you call a change done (CI runs the same):
