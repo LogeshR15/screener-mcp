@@ -7,6 +7,8 @@ that Claude can read naturally.
 import asyncio
 from typing import Literal
 
+import httpx
+
 from ..client import get_client
 from ..core import history as hist
 from ..core.company_page import CompanyPage, fetch_company_page, search_candidates
@@ -351,13 +353,27 @@ async def peers_data(page: CompanyPage) -> tuple[dict, list[str], str | None]:
     client = await get_client()
     # Screener.in's real peer table is loaded client-side via an AJAX call
     # keyed on the company's "warehouse id" (distinct from its numeric id):
-    #   GET /api/company/{warehouse_id}/peers/
+    #   POST /api/company/{warehouse_id}/peers/   (GET returns 405)
     warehouse_id = parse_warehouse_id(page.html)
     peers: list[dict[str, str]] = []
+    upstream_reason: str | None = None
     if warehouse_id:
-        peers = parse_peers_ajax(await client.get_html(f"/api/company/{warehouse_id}/peers/"))
+        try:
+            peers = parse_peers_ajax(await client.post_html(
+                f"/api/company/{warehouse_id}/peers/",
+                referer=f"https://www.screener.in/company/{page.symbol}/",
+            ))
+        except httpx.HTTPStatusError as e:
+            # Logged-out sessions get 403 from this endpoint. Degrade to "no
+            # peers" so callers like get_full_analysis still return everything else.
+            code = e.response.status_code
+            upstream_reason = f"Screener.in's peer-comparison endpoint returned HTTP {code}."
+            if code in (401, 403) and not client.logged_in:
+                upstream_reason += " It needs a logged-in session: set SCREENER_USERNAME and SCREENER_PASSWORD."
     if not peers:
-        peers = parse_peers(page.html)
+        # Logged-out pages only carry an empty placeholder table, which parses
+        # to blank rows; drop those so "no peers" is reported as missing.
+        peers = [p for p in parse_peers(page.html) if any(p.values())]
 
     sectors = [p for p in peers if "Sector Level" in p]
     rows = [p for p in peers if not p.get("_note") and "Sector Level" not in p]
@@ -371,7 +387,7 @@ async def peers_data(page: CompanyPage) -> tuple[dict, list[str], str | None]:
     if sectors:
         data["sector_context"] = {s["Sector Level"]: s["Name"] for s in sectors}
     if not rows:
-        return data, ["peers"], "Screener.in's peer-comparison endpoint returned no rows."
+        return data, ["peers"], upstream_reason or "Screener.in's peer-comparison endpoint returned no rows."
     return data, [], None
 
 

@@ -312,7 +312,7 @@ def parse_warehouse_id(html: str) -> str | None:
 
     This id (distinct from the company's numeric id) is required to call
     Screener.in's AJAX peer-comparison endpoint:
-      GET /api/company/{warehouse_id}/peers/
+      POST /api/company/{warehouse_id}/peers/  (GET returns 405)
     """
     soup = BeautifulSoup(html, "lxml")
     info = soup.find(id="company-info")
@@ -339,15 +339,37 @@ def parse_peers_ajax(html: str) -> list[dict[str, str]]:
     if not all_rows:
         return []
 
-    headers = [_clean(th.get_text()) for th in all_rows[0].find_all("th")]
+    # The redesigned table wraps hover descriptions in `.tooltip` spans; drop
+    # them so a cell reads "Asian Paints", not name + a paragraph of blurb.
+    for tip in table.select(".tooltip"):
+        tip.decompose()
+
+    header_cells = all_rows[0].find_all("th")
+    headers = [_clean(th.get_text()) for th in header_cells]
     if not headers:
         return []
+    # Industry-specific "key insights" columns are only filled for close peers.
+    key_idx = [i for i, th in enumerate(header_cells)
+               if th.get("data-column-group") == "key-insights"]
+    # Column 0 is a row checkbox; column 1 is the company name, but its header
+    # is the industry label (e.g. "Paints & coatings"), so give it a stable key.
+    if len(headers) > 1 and not headers[0]:
+        headers[0] = "S.No."
+        headers[1] = "Name"
 
     rows = []
     for tr in all_rows[1:]:
+        # "Other similar companies" rows replace the key-insight cells with one
+        # colspan label (and the following row omits them), so those cells are
+        # absent; drop the label and realign by padding the missing columns.
+        for label in tr.select(".row-group-label"):
+            label.decompose()
         cells = [_clean(td.get_text()) for td in tr.find_all("td")]
         if not cells:
             continue
+        if key_idx and len(cells) == len(headers) - len(key_idx):
+            for i in key_idx:
+                cells.insert(i, "")
         row = {h: (cells[i] if i < len(cells) else "") for i, h in enumerate(headers)}
         rows.append(row)
     return rows

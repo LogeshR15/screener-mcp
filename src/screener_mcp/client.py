@@ -172,6 +172,26 @@ class ScreenerClient:
             )
         return resp.text
 
+    async def post_html(self, path: str, referer: str = "") -> str:
+        """POST to a Screener.in AJAX endpoint and return the HTML fragment.
+
+        Screener's peers endpoint accepts POST only (GET answers 405) and
+        requires the Django CSRF token from the session cookie."""
+        await self._ensure_client()
+        url = urljoin(BASE_URL, path)
+        headers = {
+            **DEFAULT_HEADERS,
+            "X-Requested-With": "XMLHttpRequest",
+            "X-CSRFToken": self._client.cookies.get("csrftoken", ""),
+        }
+        if referer:
+            headers["Referer"] = referer
+        async with self._semaphore:
+            await self._wait_turn()
+            resp = await self._client.post(url, headers=headers)
+        resp.raise_for_status()
+        return resp.text
+
     async def get_json(self, path: str, params: Optional[dict] = None) -> dict | list:
         """Fetch a JSON endpoint from Screener.in."""
         url = urljoin(BASE_URL, path)

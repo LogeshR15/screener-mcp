@@ -67,9 +67,11 @@ async def get_full_analysis(symbol: str, financial_type: str = "consolidated") -
     if shareholding.get("promoter_group") and not shareholding["promoter_group"]["present"]:
         sections.append(shareholding["promoter_group"]["note"])
 
-    p_data, p_missing, _ = peers
+    p_data, p_missing, p_reason = peers
     missing += p_missing
     sections += ["", _fmt_peers(p_data)]
+    if p_missing and p_reason:
+        sections.append(p_reason)
 
     reason = explain_missing(missing, all(m in missing for m in OVERVIEW_CORE_FIELDS)) if missing else None
     return ToolResult(
