@@ -153,3 +153,55 @@ async def test_search_market_commentary_passes_matching_args(monkeypatch):
     env = await server.search_market_commentary("raw material costs", ["ASIANPAINT"], 5)
     assert env["status"] != "error", env
     assert seen == {"question": "raw material costs", "symbols": ["ASIANPAINT"], "top_k": 5}
+
+
+# ─── Dec 20 layout: no checkbox column, company name in column 0 ─────────────
+
+NAME_FIRST = (Path(__file__).parent / "fixtures" / "tcs_peers_name_first.html").read_text(encoding="utf-8")
+
+
+def test_name_first_layout_parses_names_and_values():
+    from screener_mcp.parsers.company import parse_peers_inline
+
+    rows, insights = parse_peers_inline(NAME_FIRST)
+    assert [r["Name"] for r in rows] == ["TCS", "Infosys", "Mphasis"]
+    tcs = rows[0]
+    assert tcs["P/E"] and tcs["CMP Rs."] and tcs["ROCE"]
+    assert all(len(v) < 20 for v in tcs.values())  # no tooltip text in values
+    assert "BFSI mix" in insights
+
+
+async def test_name_first_layout_through_peers_data(monkeypatch):
+    async def no_client():
+        raise AssertionError("the page has the table; no endpoint call expected")
+
+    monkeypatch.setattr(ct, "get_client", no_client)
+    page = cp.CompanyPage(requested_symbol="TCS", symbol="TCS", financial_type="consolidated", html=NAME_FIRST)
+    data, missing, reason = await ct.peers_data(page)
+    assert missing == [] and reason is None
+    assert data["columns"][0] == "Name"
+    assert all(isinstance(r["P/E"], float) for r in data["rows"])
+    # "—" means Screener has no figure: None, never the dash string
+    assert all(v != "—" for r in data["rows"] for v in r.values())
+    assert any(v is None for r in data["rows"] for v in r.values())
+
+
+def test_median_summary_row_is_not_a_peer():
+    from screener_mcp.parsers.company import parse_peers_ajax
+
+    html = """<table><tbody>
+      <tr><th>Paints</th><th>CMP</th></tr>
+      <tr><td>Asian Paints</td><td>2,400</td></tr>
+      <tr><td>Median: 8 Co.</td><td>1,758</td></tr>
+    </tbody></table>"""
+    assert [r["Name"] for r in parse_peers_ajax(html)] == ["Asian Paints"]
+
+
+async def test_rows_without_names_are_reported_missing(monkeypatch):
+    # A layout we can't read must come back as missing, not as blank "ok" rows.
+    monkeypatch.setattr(ct, "parse_peers_inline", lambda html: ([{}, {}, {}], {}))
+    monkeypatch.setattr(ct, "parse_warehouse_id", lambda html: None)
+    monkeypatch.setattr(ct, "parse_peers", lambda html: [{}, {}])
+    page = cp.CompanyPage(requested_symbol="X", symbol="X", financial_type="consolidated", html="<html></html>")
+    data, missing, reason = await ct.peers_data(page)
+    assert missing == ["peers"] and data["rows"] == [] and reason

@@ -11,6 +11,13 @@
   previous version as `<file>.bak`. `notebook_ai` `read`/`append` refuse a
   damaged note the same way; `list`/`summarize` skip it and report it in
   `warnings` with `status: "partial"`.
+- **Peer comparison returned blank rows marked "ok".** Screener dropped the
+  checkbox column from the peer table, so the company name moved to the first
+  column and every row came back empty. The name column is now found by its
+  header instead of its position, rows without a company name count as
+  missing, the "Median" summary row is skipped, and "—" in the table is
+  returned as `null`. The canary now checks peer names and P/E values, not just
+  the row count. Reported via the JagjeevanAK fork.
 - **Peer comparison failed with HTTP 405** (`get_peer_comparison`,
   `get_full_analysis`). Screener now renders the peer table inside the company
   page, and its old AJAX endpoint only accepts POST with a CSRF token. The
@@ -32,6 +39,13 @@
   and every ratio missing. Screener now fills their consolidated page with
   standalone figures tagged "(S)" while leaving the headline ratios blank;
   those columns no longer count as consolidated data. (#19)
+- **Price cache could mix weekly and daily bars.** Screener's chart API returns
+  daily bars for about a year and weekly bars for long ranges (1000 days), but
+  the price cache reused any longer cached window for a shorter request, so a
+  long-range fetch could turn 14-day RSI and DMA 20 into weekly figures. The
+  cache now records each payload's bar resolution (read from the bar spacing),
+  keeps daily and weekly entries apart, and treats older entries without it
+  as a miss.
 
 ## 0.6.0 — 2026-11-12
 
