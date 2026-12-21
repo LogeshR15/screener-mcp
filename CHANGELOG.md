@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### Fixed
+- **Peer comparison returned blank rows marked "ok".** Screener dropped the
+  checkbox column from the peer table, so the company name moved to the first
+  column and every row came back empty. The name column is now found by its
+  header instead of its position, rows without a company name count as
+  missing, the "Median" summary row is skipped, and "—" in the table is
+  returned as `null`. The canary now checks peer names and P/E values, not just
+  the row count. Reported via the JagjeevanAK fork.
 - **Peer comparison failed with HTTP 405** (`get_peer_comparison`,
   `get_full_analysis`). Screener now renders the peer table inside the company
   page, and its old AJAX endpoint only accepts POST with a CSRF token. The

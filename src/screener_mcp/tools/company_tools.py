@@ -348,6 +348,14 @@ async def get_shareholding(symbol: str) -> ToolResult:
     return page_result(page, data, missing=missing, reason=reason)
 
 
+def _peer_value(v):
+    # The peer table shows "—" where Screener has no figure (often in the
+    # industry KPI columns); that's missing data, not a value.
+    if isinstance(v, str) and v.strip() in ("—", "–", "-"):
+        return None
+    return _num_or_raw(v)
+
+
 async def peers_data(page: CompanyPage) -> tuple[dict, list[str], str | None]:
     """Peer table → (data, missing, reason)."""
     # Since Dec 2026 Screener renders the peer table in the page itself; the
@@ -368,13 +376,14 @@ async def peers_data(page: CompanyPage) -> tuple[dict, list[str], str | None]:
         peers = parse_peers(page.html)
 
     sectors = [p for p in peers if "Sector Level" in p]
-    rows = [p for p in peers if not p.get("_note") and "Sector Level" not in p]
+    # A row without a company name is a layout we failed to read, not a peer.
+    rows = [p for p in peers if p.get("Name") and not p.get("_note") and "Sector Level" not in p]
     columns = [c for c in (rows[0].keys() if rows else []) if not c.startswith("_") and c != "S.No."]
     data = {
         "symbol": page.symbol,
         "financial_type": page.financial_type,
         "columns": columns,
-        "rows": [{c: _num_or_raw(r.get(c)) if c != "Name" else r.get(c) for c in columns} for r in rows],
+        "rows": [{c: _peer_value(r.get(c)) if c != "Name" else r.get(c) for c in columns} for r in rows],
     }
     if insights:
         data["industry_kpi_columns"] = insights

@@ -115,7 +115,12 @@ async def sector_compare():
 
 async def peers():
     d = _ok(await server.get_peer_comparison("TCS"), "peers")
-    _check(len(d.get("rows", [])) >= 3, "peer table empty")
+    rows = d.get("rows", [])
+    _check(len(rows) >= 3, "peer table empty")
+    # A row count alone passed on blank rows when the table layout changed.
+    names = [r.get("Name") for r in rows]
+    _check("TCS" in names, f"peer names not parsed: {names[:4]}")
+    _check(sum(isinstance(r.get("P/E"), (int, float)) for r in rows) >= 3, "peer P/E values not parsed")
 
 
 async def nse_announcements():
