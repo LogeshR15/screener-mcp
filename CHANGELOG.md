@@ -31,6 +31,13 @@
   and every ratio missing. Screener now fills their consolidated page with
   standalone figures tagged "(S)" while leaving the headline ratios blank;
   those columns no longer count as consolidated data. (#19)
+- **Price cache could mix weekly and daily bars.** Screener's chart API returns
+  daily bars for about a year and weekly bars for long ranges (1000 days), but
+  the price cache reused any longer cached window for a shorter request, so a
+  long-range fetch could turn 14-day RSI and DMA 20 into weekly figures. The
+  cache now records each payload's bar resolution (read from the bar spacing),
+  keeps daily and weekly entries apart, and treats older entries without it
+  as a miss.
 
 ## 0.6.0 — 2026-11-12
 

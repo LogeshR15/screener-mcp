@@ -6,6 +6,8 @@ screening, sector mapping and document-index freshness.
 Network calls are replaced with monkeypatched fakes, so these run in CI.
 """
 
+import json
+
 import pytest
 
 from screener_mcp import server
@@ -581,7 +583,7 @@ async def test_price_cache_serves_repeat_and_shorter_requests(tmp_path, monkeypa
     monkeypatch.setattr(tech_mod, "cache_is_fresh", lambda *a: True)
     tech_mod.clear_price_cache()
     calls = []
-    payload = {"datasets": [{"metric": "Price", "values": [[f"2025-{m:02d}-01", str(100 + m)] for m in range(1, 13)]}]}
+    payload = _bars(_dt(2025, 1, 1), 365, step=1)
 
     class FakeClient:
         async def get_json(self, path, params=None):
@@ -597,8 +599,65 @@ async def test_price_cache_serves_repeat_and_shorter_requests(tmp_path, monkeypa
     tech_mod.clear_price_cache()                           # memory gone → disk hit
     h3 = await tech_mod.fetch_price_history("42", 120)     # shorter window → trimmed from cache
     assert calls == ["400"]
-    assert len(h1.closes) == len(h2.closes) == 12
-    assert h3.dates[0] > "2025-08-01" and h3.closes[-1] == 112
+    assert len(h1.closes) == len(h2.closes) == 365
+    assert h3.dates[0] > "2025-09-01" and h3.closes[-1] == h1.closes[-1]
+
+
+def _bars(start, n, step):
+    """Chart payload with n price bars `step` days apart."""
+    return {"datasets": [{"metric": "Price", "values": [
+        [(start + _td(days=i * step)).strftime("%Y-%m-%d"), str(100 + i)] for i in range(n)
+    ]}]}
+
+
+def test_payload_resolution_from_bar_spacing():
+    assert tech_mod.payload_resolution(_bars(_dt(2025, 1, 1), 30, step=1)) == "daily"
+    assert tech_mod.payload_resolution(_bars(_dt(2025, 1, 1), 30, step=7)) == "weekly"
+    assert tech_mod.payload_resolution({"datasets": [{"metric": "Price", "values": []}]}) is None
+
+
+async def test_price_cache_never_serves_weekly_bars_to_daily_request(tmp_path, monkeypatch):
+    monkeypatch.setattr(tech_mod, "_CACHE_DIR", tmp_path)
+    monkeypatch.setattr(tech_mod, "cache_is_fresh", lambda *a: True)
+    tech_mod.clear_price_cache()
+    weekly = _bars(_dt(2024, 3, 1), 140, step=7)
+    daily = _bars(_dt(2025, 12, 1), 250, step=1)
+    calls = []
+
+    class FakeClient:
+        async def get_json(self, path, params=None):
+            calls.append(params["days"])
+            return weekly if int(params["days"]) > 400 else daily
+
+    async def fake_client():
+        return FakeClient()
+
+    monkeypatch.setattr(tech_mod, "get_client", fake_client)
+    long = await tech_mod.fetch_price_history("42", 1000)
+    short = await tech_mod.fetch_price_history("42", 400)      # must not reuse the weekly payload
+    tech_mod.clear_price_cache()                               # disk: both entries kept apart
+    again_long = await tech_mod.fetch_price_history("42", 1000)
+    again_short = await tech_mod.fetch_price_history("42", 120)
+    assert calls == ["1000", "400"]
+    assert tech_mod.payload_resolution(daily) == "daily"
+    assert len(long.closes) == len(again_long.closes) == 140
+    assert len(short.closes) == 250 and again_short.dates[-1] == short.dates[-1]
+    gaps = {(_dt.strptime(b, "%Y-%m-%d") - _dt.strptime(a, "%Y-%m-%d")).days
+            for a, b in zip(again_short.dates, again_short.dates[1:])}
+    assert gaps == {1}
+
+
+async def test_price_cache_ignores_entries_without_resolution(tmp_path, monkeypatch):
+    """Cache files written before resolution was recorded are treated as a miss."""
+    monkeypatch.setattr(tech_mod, "_CACHE_DIR", tmp_path)
+    monkeypatch.setattr(tech_mod, "cache_is_fresh", lambda *a: True)
+    tech_mod.clear_price_cache()
+    old = _bars(_dt(2024, 3, 1), 144, step=7)
+    (tmp_path / "42.json").write_text(
+        json.dumps({"fetched_at": 0, "days": 1000, "payload": old}), encoding="utf-8"
+    )
+    assert tech_mod._cache_get("42", 400) is None
+    assert tech_mod._cache_get("42", 1000) is None
 
 
 # ─── sector awareness ─────────────────────────────────────────────────────────
