@@ -377,7 +377,8 @@ def _parse_peer_table(table) -> tuple[list[dict[str, str]], dict[str, str]]:
     std_headers: list[str] = []
     kpi_headers: list[str] = []
     insights: dict[str, str] = {}
-    for i, th in enumerate(header_row.find_all("th")):
+    name_seen = False
+    for th in header_row.find_all("th"):
         tip = th.select_one(".tooltip")
         description = _clean(tip.get_text()) if tip else ""
         if tip:
@@ -389,10 +390,14 @@ def _parse_peer_table(table) -> tuple[list[dict[str, str]], dict[str, str]]:
         if unit_el:
             unit_el.decompose()
         label = _clean(th.get_text())
-        if i == 1 and label:
-            label = "Name"  # this header holds the industry name, not a column title
         if label and unit and unit.lower() not in label.lower():
             label = f"{label} {unit}"
+        # The company column is headed by the industry name ("IT services
+        # firms"), not a column title. It is the first labelled standard
+        # column: Screener has shipped it both after a select-all checkbox
+        # column and as column 0, so don't rely on its position.
+        if label and not name_seen and not _is_insight(th) and label not in ("S.No.", "S.No"):
+            label, name_seen = "Name", True
         order.append(label)
         if _is_insight(th):
             kpi_headers.append(label)
@@ -418,7 +423,7 @@ def _parse_peer_table(table) -> tuple[list[dict[str, str]], dict[str, str]]:
                 for el in td.select(".tooltip"):
                     el.decompose()
                 row[h] = _clean(td.get_text())
-        if row.get("Name"):
+        if row.get("Name") and not row["Name"].startswith("Median"):  # summary row, not a peer
             rows.append({h: row[h] for h in order if h in row})
     return rows, insights
 
