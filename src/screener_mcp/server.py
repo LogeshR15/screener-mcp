@@ -820,7 +820,7 @@ async def search_market_commentary(
       search_market_commentary("raw material cost pressure", ["TATASTEEL", "JSWSTEEL", "SAIL"])
       search_market_commentary("management outlook on margins", ["ITC", "HINDUNILVR", "NESTLEIND"])
     """
-    return await _safe(_search_market_commentary, ctx)(question, symbols, True, top_k_per_symbol)
+    return await _safe(_search_market_commentary, ctx)(question, symbols, top_k_per_symbol)
 
 
 # ─── Corporate Actions & Events ────────────────────────────────────────────────
