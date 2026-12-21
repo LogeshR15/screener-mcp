@@ -78,31 +78,78 @@ def cache_is_fresh(fetched_at: float, now: Optional[float] = None) -> bool:
     return current < _next_open(fetched)
 
 
-def _cache_path(company_id: str) -> Path:
-    return _CACHE_DIR / f"{company_id}.json"
+# Screener's chart API switches bar size with the requested window: daily bars
+# for about a year (400 days is daily), weekly bars for long ranges (1000 days
+# is weekly). A cached weekly payload must never answer a daily request, or
+# 14-day RSI / DMA 20 silently become 14-week / 20-week figures. The exact
+# cut-over isn't documented, so the resolution is read from the payload's own
+# bar spacing rather than guessed from `days`, and each resolution has its own
+# cache entry.
+_DAILY, _WEEKLY = "daily", "weekly"
+
+
+def payload_resolution(payload: dict) -> Optional[str]:
+    """'daily' or 'weekly' from the median gap between price bars; None if unknown."""
+    for ds in (payload or {}).get("datasets", []):
+        if ds.get("metric") != "Price":
+            continue
+        try:
+            dates = [datetime.strptime(p[0], "%Y-%m-%d") for p in ds.get("values", [])]
+        except (TypeError, ValueError, IndexError):
+            return None
+        gaps = sorted((b - a).days for a, b in zip(dates, dates[1:]))
+        if not gaps:
+            return None
+        return _WEEKLY if gaps[len(gaps) // 2] >= 5 else _DAILY
+    return None
+
+
+def _cache_path(company_id: str, resolution: str) -> Path:
+    suffix = "" if resolution == _DAILY else f".{resolution}"
+    return _CACHE_DIR / f"{company_id}{suffix}.json"
+
+
+def _cache_lookup(company_id: str, resolution: str) -> Optional[tuple[float, int, dict]]:
+    key = f"{company_id}:{resolution}"
+    hit = _memory_cache.get(key)
+    if hit is None:
+        try:
+            raw = json.loads(_cache_path(company_id, resolution).read_text(encoding="utf-8"))
+            # entries written before resolution was recorded can't be trusted → miss
+            if raw.get("resolution") != resolution:
+                return None
+            hit = (raw["fetched_at"], raw["days"], raw["payload"])
+            _memory_cache[key] = hit
+        except (OSError, ValueError, KeyError, AttributeError):
+            return None
+    return hit
 
 
 def _cache_get(company_id: str, days: int) -> Optional[dict]:
-    hit = _memory_cache.get(company_id)
-    if hit is None:
-        try:
-            raw = json.loads(_cache_path(company_id).read_text(encoding="utf-8"))
-            hit = (raw["fetched_at"], raw["days"], raw["payload"])
-            _memory_cache[company_id] = hit
-        except (OSError, ValueError, KeyError):
-            return None
-    fetched_at, cached_days, payload = hit
-    if cached_days >= days and cache_is_fresh(fetched_at):
-        return payload
+    # A shorter window than a cached daily payload is daily too, so trim it.
+    hit = _cache_lookup(company_id, _DAILY)
+    if hit and hit[1] >= days and cache_is_fresh(hit[0]):
+        return hit[2]
+    # A weekly payload only answers the exact window it was fetched for: a
+    # shorter request might be served daily upstream.
+    hit = _cache_lookup(company_id, _WEEKLY)
+    if hit and hit[1] == days and cache_is_fresh(hit[0]):
+        return hit[2]
     return None
 
 
 def _cache_put(company_id: str, days: int, payload: dict):
+    resolution = payload_resolution(payload)
+    if resolution is None:
+        return
     now = time.time()
-    _memory_cache[company_id] = (now, days, payload)
+    _memory_cache[f"{company_id}:{resolution}"] = (now, days, payload)
     try:
         _CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        _cache_path(company_id).write_text(json.dumps({"fetched_at": now, "days": days, "payload": payload}), encoding="utf-8")
+        _cache_path(company_id, resolution).write_text(
+            json.dumps({"fetched_at": now, "days": days, "resolution": resolution, "payload": payload}),
+            encoding="utf-8",
+        )
     except OSError as e:
         logger.debug("price cache write failed for %s: %s", company_id, e)
 
@@ -151,10 +198,12 @@ def parse_chart(payload: dict) -> PriceHistory:
 
 
 async def fetch_price_history(company_id: str, days: int = HISTORY_DAYS) -> PriceHistory:
-    """Daily history for a company/index id, served from cache when current.
+    """Price history for a company/index id, served from cache when current.
 
-    A cached payload covering more days than requested is trimmed to the
-    requested window, so a 365-day fetch also serves later 120-day requests.
+    Screener returns daily bars for windows up to about a year and weekly bars
+    for long ranges. A cached daily payload covering more days than requested
+    is trimmed to the requested window, so a 365-day fetch also serves later
+    120-day requests; a weekly payload is never reused for a shorter window.
     """
     days = int(days)
     payload = _cache_get(company_id, days) if _cache_enabled() else None
