@@ -1,0 +1,465 @@
+<html><body>
+<section class="card card-large" id="peers">
+<div class="flex-row flex-space-between gap-16 margin-bottom-16">
+<div>
+<h2>Peer comparison</h2>
+<div class="dropdown-menu sub font-size-13" style="width: fit-content">
+                Part of
+                <button class="a" onclick="Utils.toggleDropdown(event)" type="button">
+                  64 indices
+                  <i class="icon-down"></i>
+</button>
+</div>
+<p class="sub margin-0 line-height-14">
+<a href="/market/IN08/IN0801/IN080101/" target="_blank" title="Broad Industry">IT - Software</a>
+<i class="icon-right ink-600"></i>
+<a href="/market/IN08/IN0801/IN080101/IN080101001/" target="_blank" title="Industry">Computers - Software &amp; Consulting</a>
+</p>
+</div>
+<div class="flex flex-align-center gap-16 font-size-14">
+<div data-show-column-group="key-insights" hidden="">
+<label class="margin-0 nowrap">
+<input checked="" class="margin-0" onchange="Utils.setColumnGroup('key-insights', this.checked)" type="checkbox"/>
+                Key Insights
+              </label>
+</div>
+<a class="button button-small button-secondary plausible-event-name=Edit+Columns plausible-event-user=unregistered" href="/user/columns/?next=/company/TCS/consolidated/#peers">
+<i class="icon-cog"></i>
+              Edit Columns
+            </a>
+</div>
+</div>
+<div class="row-hover-tooltips" id="peers-table-placeholder">
+<div data-messages=""></div>
+<div class="flex-row flex-gap-8 flex-space-between flex-align-center">
+<div class="flex flex-gap-8 flex-end">
+</div>
+</div>
+<div class="responsive-holder fill-card-width no-scroll-right" data-page-results="">
+<table class="data-table repeated-headers text-nowrap striped mark-visited highlight-on-hover nowrap">
+<tbody>
+<tr>
+<th class="text" scope="colgroup">
+<input aria-label="Select all" data-select-all="" type="checkbox"/>
+</th>
+<th class="text" scope="colgroup">
+<div class="wrap-to-column">IT services &amp; consulting</div>
+</th>
+<th class="border-left" data-column-group="key-insights" scope="colgroup">
+<span class="has-tooltip display-block wrap-to-column">
+<span><span class="underline-link">BFSI Mix</span></span>
+<span class="tooltip bg-base position-area-top-center">BFSI vertical revenue share</span>
+</span>
+</th>
+<th class="" data-column-group="key-insights" scope="colgroup">
+<span class="has-tooltip display-block wrap-to-column">
+<span><span class="underline-link">Americas</span></span>
+<span class="tooltip bg-base position-area-top-center">North America / Americas revenue share</span>
+</span>
+</th>
+<th class="" data-column-group="key-insights" scope="colgroup">
+<span class="has-tooltip display-block wrap-to-column">
+<span class="ink-600 font-size-12 font-weight-400 nowrap">clients</span>
+<br/>
+<span><span class="underline-link">50M+ Clients</span></span>
+<span class="tooltip bg-base position-area-top-center">Number of $50M+ revenue clients</span>
+</span>
+</th>
+<th class="" data-column-group="key-insights" scope="colgroup">
+<span class="has-tooltip display-block wrap-to-column">
+<span class="ink-600 font-size-12 font-weight-400 nowrap">clients</span>
+<br/>
+<span><span class="underline-link">10M+ Clients</span></span>
+<span class="tooltip bg-base position-area-top-center">Number of $10M+ revenue clients</span>
+</span>
+</th>
+<th class="" data-column-group="key-insights" scope="colgroup">
+<span class="has-tooltip display-block wrap-to-column">
+<span><span class="underline-link">Attrition</span></span>
+<span class="tooltip bg-base position-area-top-center">Voluntary LTM attrition (IT services)</span>
+</span>
+</th>
+<th class="border-right" data-column-group="key-insights" scope="colgroup">
+<span class="has-tooltip display-block wrap-to-column">
+<span class="ink-600 font-size-12 font-weight-400 nowrap">USD bn</span>
+<br/>
+<span><span class="underline-link">Order TCV</span></span>
+<span class="tooltip bg-base position-area-top-center">FY26 order intake / total contract value (TCV)</span>
+</span>
+</th>
+<th scope="colgroup">
+<span class="has-tooltip display-block wrap-to-column">
+<span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.</span>
+<br/>
+<span><span>CMP</span></span>
+<span class="tooltip bg-base position-area-top-center">Current Price</span>
+</span>
+</th>
+<th scope="colgroup">
+<span class="has-tooltip display-block wrap-to-column">
+<span><span>P/E</span></span>
+<span class="tooltip bg-base position-area-top-center">Price to Earning</span>
+</span>
+</th>
+<th scope="colgroup">
+<span class="has-tooltip display-block wrap-to-column">
+<span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.Cr.</span>
+<br/>
+<span class="desc"><span>Mar Cap</span></span>
+<span class="tooltip bg-base position-area-top-center">Market Capitalization</span>
+</span>
+</th>
+<th scope="colgroup">
+<span class="has-tooltip display-block wrap-to-column">
+<span><span>Div Yld</span></span>
+<span class="tooltip bg-base position-area-top-center">Dividend yield</span>
+</span>
+</th>
+<th scope="colgroup">
+<span class="has-tooltip display-block wrap-to-column">
+<span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.Cr.</span>
+<br/>
+<span><span>NP Qtr</span></span>
+<span class="tooltip bg-base position-area-top-center">Net Profit latest quarter</span>
+</span>
+</th>
+<th scope="colgroup">
+<span class="has-tooltip display-block wrap-to-column">
+<span><span>Qtr Profit Var</span></span>
+<span class="tooltip bg-base position-area-top-center">YOY Quarterly profit growth</span>
+</span>
+</th>
+<th scope="colgroup">
+<span class="has-tooltip display-block wrap-to-column">
+<span class="ink-600 font-size-12 font-weight-400 nowrap">Rs.Cr.</span>
+<br/>
+<span><span>Sales Qtr</span></span>
+<span class="tooltip bg-base position-area-top-center">Sales latest quarter</span>
+</span>
+</th>
+<th scope="colgroup">
+<span class="has-tooltip display-block wrap-to-column">
+<span><span>Qtr Sales Var</span></span>
+<span class="tooltip bg-base position-area-top-center">YOY Quarterly sales growth</span>
+</span>
+</th>
+<th scope="colgroup">
+<span class="has-tooltip display-block wrap-to-column">
+<span><span>ROCE</span></span>
+<span class="tooltip bg-base position-area-top-center">Return on capital employed</span>
+</span>
+</th>
+</tr>
+<tr data-row-company-id="3365">
+<td class="text">
+</td>
+<td class="text">
+<div class="flex flex-align-center flex-space-between gap-8">
+                TCS
+                    <span class="has-tooltip opacity-45 hover-opacity-100" tabindex="0">
+<span aria-hidden="true" class="icon-info smaller"></span>
+<span class="tooltip bg-base position-area-bottom-left text-align-left" style="width: min(320px, calc(100vw - 72px))">
+<span class="font-weight-500">Scale AI leader</span>
+<br/>
+<span class="ink-700 font-weight-400">Largest IT services peer by revenue (₹2.83 lakh cr TTM) with highest ROCE 63% and broadest $50M+ client base at 137, though AI revenue share is just over 10% versus LTM’s 13.4%.</span>
+</span>
+</span>
+</div>
+</td>
+<td class="border-left" data-column-group="key-insights">
+<span class="inline-flex flex-align-center gap-2">
+<span>33%</span>
+<span class="has-tooltip opacity-45 hover-opacity-100">
+<span aria-hidden="true" class="icon-info smaller"></span>
+<span class="tooltip bg-base position-area-top-center fallback-left text-align-left">
+<span class="font-weight-500">BFSI vertical revenue share · Sep 2026</span>
+<span class="ink-600">
+<br/>
+<a class="font-weight-500" href="/company/TCS/consolidated/" rel="noopener noreferrer" target="_blank">
+            Source<span aria-hidden="true" class="icon-link-ext smaller"></span>
+</a>
+</span>
+</span>
+</span>
+</span>
+</td>
+<td class="" data-column-group="key-insights">
+<span class="inline-flex flex-align-center gap-2">
+<span>48%</span>
+<span class="has-tooltip opacity-45 hover-opacity-100">
+<span aria-hidden="true" class="icon-info smaller"></span>
+<span class="tooltip bg-base position-area-top-center fallback-left text-align-left">
+<span class="font-weight-500">North America / Americas revenue share · Sep 2026</span>
+<span class="ink-600">
+<br/>
+<a class="font-weight-500" href="/company/TCS/consolidated/" rel="noopener noreferrer" target="_blank">
+            Source<span aria-hidden="true" class="icon-link-ext smaller"></span>
+</a>
+</span>
+</span>
+</span>
+</span>
+</td>
+<td class="" data-column-group="key-insights">
+<span class="inline-flex flex-align-center gap-2">
+<span>137</span>
+<span class="has-tooltip opacity-45 hover-opacity-100">
+<span aria-hidden="true" class="icon-info smaller"></span>
+<span class="tooltip bg-base position-area-top-center fallback-left text-align-left">
+<span class="font-weight-500">Number of $50M+ revenue clients · Sep 2026</span>
+<span class="ink-600">
+<br/>
+<a class="font-weight-500" href="/company/TCS/consolidated/" rel="noopener noreferrer" target="_blank">
+            Source<span aria-hidden="true" class="icon-link-ext smaller"></span>
+</a>
+</span>
+</span>
+</span>
+</span>
+</td>
+<td class="" data-column-group="key-insights">
+<span class="inline-flex flex-align-center gap-2">
+<span>506</span>
+<span class="has-tooltip opacity-45 hover-opacity-100">
+<span aria-hidden="true" class="icon-info smaller"></span>
+<span class="tooltip bg-base position-area-top-center fallback-left text-align-left">
+<span class="font-weight-500">Number of $10M+ revenue clients · Sep 2026</span>
+<span class="ink-600">
+<br/>
+<a class="font-weight-500" href="/company/TCS/consolidated/" rel="noopener noreferrer" target="_blank">
+            Source<span aria-hidden="true" class="icon-link-ext smaller"></span>
+</a>
+</span>
+</span>
+</span>
+</span>
+</td>
+<td class="" data-column-group="key-insights">
+<span class="inline-flex flex-align-center gap-2">
+<span>13%</span>
+<span class="has-tooltip opacity-45 hover-opacity-100">
+<span aria-hidden="true" class="icon-info smaller"></span>
+<span class="tooltip bg-base position-area-top-center fallback-left text-align-left">
+<span class="font-weight-500">Voluntary LTM attrition (IT services) · Sep 2026</span>
+<span class="ink-600">
+<br/>
+<a class="font-weight-500" href="https://www.bseindia.com/stockinfo/AnnPdfOpen.aspx?Pname=7dc14216-f892-46f1-bf82-5c7b387a83b9.pdf#page=10" rel="noopener noreferrer" target="_blank">
+            Source<span aria-hidden="true" class="icon-link-ext smaller"></span>
+</a>
+</span>
+</span>
+</span>
+</span>
+</td>
+<td class="border-right" data-column-group="key-insights">
+<span class="inline-flex flex-align-center gap-2">
+<span>40.70</span>
+<span class="has-tooltip opacity-45 hover-opacity-100">
+<span aria-hidden="true" class="icon-info smaller"></span>
+<span class="tooltip bg-base position-area-top-center fallback-left text-align-left">
+<span class="font-weight-500">FY26 order intake / total contract value (TCV) · Mar 2026</span>
+<span class="ink-600">
+<br/>
+<a class="font-weight-500" href="https://www.tcs.com/content/dam/tcs/investor-relations/financial-statements/2025-26/q4/Presentations/Q4%202025-26%20Fact%20Sheet.pdf#page=8" rel="noopener noreferrer" target="_blank">
+            Source<span aria-hidden="true" class="icon-link-ext smaller"></span>
+</a>
+</span>
+</span>
+</span>
+</span>
+</td>
+<td>2,625</td><td>17.4</td><td>9,48,398</td><td>2.44%</td><td>13,934</td><td>7%</td><td>73,188</td><td>11%</td><td>63%</td>
+</tr>
+<tr data-row-company-id="1489">
+<td class="text">
+<input aria-label="Select Infosys" data-select-row="" type="checkbox"/>
+</td>
+<td class="text">
+<div class="flex flex-align-center flex-space-between gap-8">
+<a href="/company/INFY/consolidated/" target="_blank">Infosys</a>
+<span class="has-tooltip opacity-45 hover-opacity-100" tabindex="0">
+<span aria-hidden="true" class="icon-info smaller"></span>
+<span class="tooltip bg-base position-area-bottom-left text-align-left" style="width: min(320px, calc(100vw - 72px))">
+<span class="font-weight-500">AI-first challenger</span>
+<br/>
+<span class="ink-700 font-weight-400">Second-largest peer with ROCE 39.95% and AI revenue at 10.5%, backed by FY26 large-deal TCV of $14.9bn; smaller client scale and lower returns than TCS.</span>
+<span class="display-block margin-top-2 ink-600">92% Peer Match</span>
+</span>
+</span>
+</div>
+</td>
+<td class="border-left" data-column-group="key-insights">
+<span class="inline-flex flex-align-center gap-2">
+<span>28%</span>
+<span class="has-tooltip opacity-45 hover-opacity-100">
+<span aria-hidden="true" class="icon-info smaller"></span>
+<span class="tooltip bg-base position-area-top-center fallback-left text-align-left">
+<span class="font-weight-500">BFSI vertical revenue share · Jun 2026</span>
+<span class="ink-600">
+<br/>
+<a class="font-weight-500" href="/company/INFY/consolidated/" rel="noopener noreferrer" target="_blank">
+            Source<span aria-hidden="true" class="icon-link-ext smaller"></span>
+</a>
+</span>
+</span>
+</span>
+</span>
+</td>
+<td class="" data-column-group="key-insights">
+<span class="inline-flex flex-align-center gap-2">
+<span>56%</span>
+<span class="has-tooltip opacity-45 hover-opacity-100">
+<span aria-hidden="true" class="icon-info smaller"></span>
+<span class="tooltip bg-base position-area-top-center fallback-left text-align-left">
+<span class="font-weight-500">North America / Americas revenue share · Jun 2026</span>
+<span class="ink-600">
+<br/>
+<a class="font-weight-500" href="/company/INFY/consolidated/" rel="noopener noreferrer" target="_blank">
+            Source<span aria-hidden="true" class="icon-link-ext smaller"></span>
+</a>
+</span>
+</span>
+</span>
+</span>
+</td>
+<td class="" data-column-group="key-insights">
+<span class="inline-flex flex-align-center gap-2">
+<span>88</span>
+<span class="has-tooltip opacity-45 hover-opacity-100">
+<span aria-hidden="true" class="icon-info smaller"></span>
+<span class="tooltip bg-base position-area-top-center fallback-left text-align-left">
+<span class="font-weight-500">Number of $50M+ revenue clients · Mar 2026</span>
+<span class="ink-600">
+<br/>
+<a class="font-weight-500" href="https://www.bseindia.com/stockinfo/AnnPdfOpen.aspx?Pname=2ab7badf-388c-4dab-bfcc-3e128677734c.pdf#page=28" rel="noopener noreferrer" target="_blank">
+            Source<span aria-hidden="true" class="icon-link-ext smaller"></span>
+</a>
+</span>
+</span>
+</span>
+</span>
+</td>
+<td class="" data-column-group="key-insights">
+<span class="inline-flex flex-align-center gap-2">
+<span>333</span>
+<span class="has-tooltip opacity-45 hover-opacity-100">
+<span aria-hidden="true" class="icon-info smaller"></span>
+<span class="tooltip bg-base position-area-top-center fallback-left text-align-left">
+<span class="font-weight-500">Number of $10M+ revenue clients · Jun 2026</span>
+<span class="ink-600">
+<br/>
+<a class="font-weight-500" href="/company/INFY/consolidated/" rel="noopener noreferrer" target="_blank">
+            Source<span aria-hidden="true" class="icon-link-ext smaller"></span>
+</a>
+</span>
+</span>
+</span>
+</span>
+</td>
+<td class="" data-column-group="key-insights">
+<span class="inline-flex flex-align-center gap-2">
+<span>13%</span>
+<span class="has-tooltip opacity-45 hover-opacity-100">
+<span aria-hidden="true" class="icon-info smaller"></span>
+<span class="tooltip bg-base position-area-top-center fallback-left text-align-left">
+<span class="font-weight-500">Voluntary LTM attrition (IT services) · Sep 2026</span>
+<span class="ink-600">
+<br/>
+<a class="font-weight-500" href="https://www.bseindia.com/stockinfo/AnnPdfOpen.aspx?Pname=7982fc61-7765-4981-ab3d-6aec36ba2137.pdf#page=28" rel="noopener noreferrer" target="_blank">
+            Source<span aria-hidden="true" class="icon-link-ext smaller"></span>
+</a>
+</span>
+</span>
+</span>
+</span>
+</td>
+<td class="border-right" data-column-group="key-insights">
+<span class="inline-flex flex-align-center gap-2">
+<span>14.90</span>
+<span class="has-tooltip opacity-45 hover-opacity-100">
+<span aria-hidden="true" class="icon-info smaller"></span>
+<span class="tooltip bg-base position-area-top-center fallback-left text-align-left">
+<span class="font-weight-500">FY26 order intake / total contract value (TCV) · Mar 2026</span>
+<span class="ink-600">
+<br/>
+<a class="font-weight-500" href="https://www.bseindia.com/stockinfo/AnnPdfOpen.aspx?Pname=19dd605c-2b6b-4084-8dca-9d578a3eb7a0.pdf#page=17" rel="noopener noreferrer" target="_blank">
+            Source<span aria-hidden="true" class="icon-link-ext smaller"></span>
+</a>
+</span>
+</span>
+</span>
+</span>
+</td>
+<td>1,177</td><td>15.1</td><td>4,77,620</td><td>4.08%</td><td>7,838</td><td>6%</td><td>49,244</td><td>11%</td><td>40%</td>
+</tr>
+</tbody>
+<tfoot>
+<tr>
+<td></td>
+<td class="text">
+              Median: 8 Co.
+                <div class="font-size-12 font-weight-400 margin-top-2">
+<button class="a" data-toggle-all-peers="show" type="button">
+                      Show all 8 <i class="icon-down"></i>
+</button>
+</div>
+</td>
+<td class="border-left" data-column-group="key-insights">
+</td>
+<td class="" data-column-group="key-insights">
+</td>
+<td class="" data-column-group="key-insights">
+</td>
+<td class="" data-column-group="key-insights">
+</td>
+<td class="" data-column-group="key-insights">
+</td>
+<td class="border-right" data-column-group="key-insights">
+</td>
+<td>
+                    1,758
+                </td>
+<td>
+                    21.8
+                </td>
+<td>
+                    1,88,816
+                </td>
+<td>
+                    2.64%
+                </td>
+<td>
+                    2,405
+                </td>
+<td>
+                    14%
+                </td>
+<td>
+                    20,466
+                </td>
+<td>
+                    13%
+                </td>
+<td>
+                    27%
+                </td>
+</tr>
+</tfoot>
+</table>
+</div>
+<div class="flex flex-wrap flex-align-center gap-12 margin-top-16 font-size-14">
+<div class="dropdown-typeahead">
+<input aria-label="Add peer" class="small" id="search-peer-comparison" placeholder="+ Add peer" type="text"/>
+</div>
+<div data-peer-selection="" hidden="">
+<div class="flex flex-align-center gap-12">
+<a class="ink-600 hover-link" data-remove-peers="" href="#"><i class="icon-trash"></i>Remove</a>
+<span class="vertical-separator"></span>
+<a class="font-weight-500" data-peers-comparison="" href="#">Detailed comparison <i class="icon-right"></i></a>
+<span class="ink-600" data-compare-limit="" hidden="">Select up to 7 peers to compare</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+</body></html>

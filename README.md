@@ -39,6 +39,7 @@ An MCP (Model Context Protocol) server that gives Claude live access to [Screene
 Requires [uv](https://github.com/astral-sh/uv) — `pip install uv` or `brew install uv`.
 
 ```bash
+uvx --from 'screener-mcp[ai]' python -c "import screener_mcp"   # one-time download, a few minutes
 claude mcp add screener -s user -- uvx --from 'screener-mcp[ai]' screener-mcp
 ```
 
@@ -48,7 +49,9 @@ This installs the full server, including document analysis (annual reports, earn
 claude mcp add screener -s user -- uvx screener-mcp
 ```
 
-> **Core vs. `[ai]`:** the base package covers company data, screening, NSE announcements, and portfolio tracking. The `[ai]` extra adds `pdfplumber`, `chromadb`, and `sentence-transformers` (~1–2GB, via torch) to power `ask_company_research` and `search_market_commentary` (and the management-guidance part of `get_forward_outlook`). Without it, those tools return a "not installed" error — everything else works normally.
+> **Core vs. `[ai]`:** the base package covers company data, screening, NSE announcements, and portfolio tracking. The `[ai]` extra adds `pdfplumber`, `chromadb`, and `sentence-transformers` (via torch: ~1–2GB on macOS, up to ~6GB on Linux where the CUDA build of torch is pulled) to power `ask_company_research` and `search_market_commentary` (and the management-guidance part of `get_forward_outlook`). Without it, those tools return a "not installed" error — everything else works normally.
+>
+> **First `[ai]` install timing out?** Claude Code checks the server right after `claude mcp add`, and the first `uvx` run has to download the whole `[ai]` stack (about 5 minutes on a clean Linux machine). That is longer than Claude Code waits, so the add can report a failed connection even though nothing is wrong. Run the `uvx ... python -c` line above first so the download is cached, or restart Claude Code once it finishes. You can also raise the startup timeout with `MCP_TIMEOUT=600000 claude` (milliseconds).
 
 Using Claude Desktop instead of Claude Code? See [Claude Desktop setup](#claude-desktop).
 
