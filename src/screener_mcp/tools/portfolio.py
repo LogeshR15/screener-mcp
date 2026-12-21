@@ -7,13 +7,13 @@ investor use case (Tapetide gates the equivalent behind a paid account).
 """
 
 import asyncio
-import json
 import logging
 from pathlib import Path
 from typing import Optional
 
 from ..core.company_page import fetch_company_page
 from ..core.envelope import ToolError, ToolResult
+from ..core.local_store import read_json, unreadable_error, write_json_atomic
 from ..parsers.company import parse_overview
 
 logger = logging.getLogger(__name__)
@@ -22,19 +22,19 @@ _PORTFOLIO_PATH = Path.home() / ".screener-mcp" / "portfolio.json"
 
 
 def _load() -> dict:
-    if not _PORTFOLIO_PATH.exists():
+    """Read the portfolio. A missing file is an empty portfolio; an unreadable
+    one raises ToolError so nothing saves over the user's holdings."""
+    data = read_json(_PORTFOLIO_PATH, "portfolio")
+    if data is None:
         return {"holdings": {}}
-    try:
-        data = json.loads(_PORTFOLIO_PATH.read_text(encoding="utf-8"))
-        data.setdefault("holdings", {})
-        return data
-    except Exception:
-        return {"holdings": {}}
+    if not isinstance(data, dict) or not isinstance(data.get("holdings", {}), dict):
+        raise unreadable_error(_PORTFOLIO_PATH, "portfolio", "expected an object with a `holdings` object")
+    data.setdefault("holdings", {})
+    return data
 
 
 def _save(data: dict):
-    _PORTFOLIO_PATH.parent.mkdir(parents=True, exist_ok=True)
-    _PORTFOLIO_PATH.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_json_atomic(_PORTFOLIO_PATH, data)
 
 
 def _parse_num(value) -> Optional[float]:
