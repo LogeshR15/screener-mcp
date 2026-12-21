@@ -3,6 +3,14 @@
 ## Unreleased
 
 ### Fixed
+- **An unreadable `portfolio.json` wiped the portfolio.** A damaged or
+  half-written file was read as an empty portfolio, and the next
+  add/update/remove saved over every holding. The portfolio tools now return a
+  `local_data_unreadable` error with the file path and change nothing on disk.
+  Portfolio and notebook saves are atomic (temp file + rename) and keep the
+  previous version as `<file>.bak`. `notebook_ai` `read`/`append` refuse a
+  damaged note the same way; `list`/`summarize` skip it and report it in
+  `warnings` with `status: "partial"`.
 - **Peer comparison failed with HTTP 405** (`get_peer_comparison`,
   `get_full_analysis`). Screener now renders the peer table inside the company
   page, and its old AJAX endpoint only accepts POST with a CSRF token. The

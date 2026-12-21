@@ -4,13 +4,13 @@ Research notebook — save, read, and summarize stock research notes locally.
 Notes stored as JSON in ~/.screener-mcp/notebooks/{SYMBOL}/{note_id}.json
 """
 
-import json
 import logging
 import uuid
 from datetime import datetime
 from pathlib import Path
 
-from ..core.envelope import ToolError
+from ..core.envelope import ToolError, ToolResult
+from ..core.local_store import read_json, unreadable_error, write_json_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -28,15 +28,40 @@ def _find_note(note_id: str) -> Path | None:
 
 
 def _load(path: Path) -> dict:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
+    """Read one note. An unreadable note raises ToolError so `append` can't
+    save over it with a fresh, near-empty note."""
+    data = read_json(path, "research note")
+    if data is None:
+        raise ToolError(f"Note file {path} disappeared.", "not_found")
+    if not isinstance(data, dict) or not isinstance(data.get("entries", []), list):
+        raise unreadable_error(path, "research note", "expected an object with an `entries` list")
+    return data
+
+
+def _load_all(paths) -> tuple[list[dict], list[str]]:
+    """Load many notes, skipping damaged ones. Returns (notes, warnings)."""
+    notes, warnings = [], []
+    for p in paths:
+        try:
+            notes.append(_load(p))
+        except ToolError as e:
+            logger.warning(e.message)
+            warnings.append(f"Skipped unreadable note {p}: {e.message}")
+    return notes, warnings
+
+
+def _with_warnings(report: str, warnings: list[str]) -> str | ToolResult:
+    if not warnings:
+        return report
+    return ToolResult(
+        data={"report": report},
+        warnings=warnings,
+        reason=f"{len(warnings)} note file(s) could not be read and were skipped.",
+    )
 
 
 def _save(path: Path, data: dict):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_json_atomic(path, data)
 
 
 def _now() -> str:
@@ -48,7 +73,7 @@ async def notebook_ai(
     symbol: str = None,
     content: str = None,
     note_id: str = None,
-) -> str:
+) -> str | ToolResult:
     """
     Manage research notes for stocks.
 
@@ -131,14 +156,12 @@ async def notebook_ai(
                 f"Start with: `notebook_ai('create', symbol='SYMBOL', content='Your research...')`"
             )
 
-        notes = []
-        for p in sorted(search_root.rglob("*.json"), key=lambda x: x.stat().st_mtime, reverse=True):
-            n = _load(p)
-            if n:
-                notes.append(n)
+        notes, warnings = _load_all(
+            sorted(search_root.rglob("*.json"), key=lambda x: x.stat().st_mtime, reverse=True)
+        )
 
         if not notes:
-            return "**No notes found.**"
+            return _with_warnings("**No notes found.**", warnings)
 
         lines = [f"# Research Notebook — {len(notes)} notes", ""]
         for n in notes[:60]:
@@ -148,8 +171,10 @@ async def notebook_ai(
             count = len(n.get("entries", []))
             preview = (n.get("entries") or [{}])[0].get("text", "")[:60].replace("\n", " ")
             lines.append(f"[{nid}] {sym:<8} | {updated} | {count} entries | {preview}...")
+        if warnings:
+            lines += ["", f"**{len(warnings)} unreadable note file(s) skipped** (see warnings)."]
 
-        return "\n".join(lines)
+        return _with_warnings("\n".join(lines), warnings)
 
     # ── summarize ─────────────────────────────────────────────────────────────
     if action == "summarize":
@@ -159,17 +184,19 @@ async def notebook_ai(
         if not search_dir.exists():
             return f"**No notes found for {symbol.upper()}.**"
 
+        notes, warnings = _load_all(sorted(search_dir.rglob("*.json"), key=lambda x: x.stat().st_mtime))
         all_entries = []
-        for p in sorted(search_dir.rglob("*.json"), key=lambda x: x.stat().st_mtime):
-            n = _load(p)
+        for n in notes:
             for e in n.get("entries", []):
                 all_entries.append(f"[{e.get('timestamp', '')[:10]}] {e.get('text', '')}")
 
         if not all_entries:
-            return f"**No note content found for {symbol.upper()}.**"
+            return _with_warnings(f"**No note content found for {symbol.upper()}.**", warnings)
 
         combined = "\n\n---\n\n".join(all_entries)
-        return f"""# Research Notes — {symbol.upper()} ({len(all_entries)} entries)
+        skipped = (f"\n\n**Note:** {len(warnings)} unreadable note file(s) were skipped and are not "
+                   "included above.") if warnings else ""
+        return _with_warnings(f"""# Research Notes — {symbol.upper()} ({len(all_entries)} entries)
 
 {combined}
 
@@ -182,7 +209,7 @@ async def notebook_ai(
 4. **Risks & Red Flags** — concerns or warning signs noted
 5. **Open Questions** — what still needs investigation?
 6. **Current View** — based on all notes, what is the overall stance? (Bullish / Neutral / Bearish)
-"""
+{skipped}""", warnings)
 
     # ── delete ─────────────────────────────────────────────────────────────────
     if action == "delete":
@@ -191,7 +218,10 @@ async def notebook_ai(
         path = _find_note(note_id)
         if not path:
             raise ToolError(f"Note {note_id} not found.", "not_found")
-        note = _load(path)
+        try:
+            note = _load(path)
+        except ToolError:
+            note = {}   # an explicit delete of a damaged note should still work
         path.unlink()
         return f"**Note `{note_id}` deleted.** (was: {note.get('symbol', '?')} — {note.get('updated_at', '')[:10]})"
 
