@@ -77,14 +77,17 @@ class ScreenerClient:
         self._cooldown_until = max(self._cooldown_until, until)
 
     async def _get(self, url: str, **kwargs) -> httpx.Response:
-        """GET with global pacing, bounded concurrency, a shared 429 cooldown,
+        return await self._request("GET", url, **kwargs)
+
+    async def _request(self, method: str, url: str, **kwargs) -> httpx.Response:
+        """Request with global pacing, bounded concurrency, a shared 429 cooldown,
         and retry on 429/503 and transient transport errors (incl. timeouts)."""
         await self._ensure_client()
         for attempt in range(_MAX_RETRIES + 1):
             async with self._semaphore:
                 await self._wait_turn()
                 try:
-                    resp = await self._client.get(url, **kwargs)
+                    resp = await self._client.request(method, url, **kwargs)
                 except _RETRYABLE_TRANSPORT:
                     if attempt == _MAX_RETRIES:
                         raise
@@ -170,6 +173,25 @@ class ScreenerClient:
                 "Screener.in requires login for this feature. "
                 "Set SCREENER_USERNAME and SCREENER_PASSWORD environment variables."
             )
+        return resp.text
+
+    async def post_html(self, path: str) -> str:
+        """POST to a Screener.in AJAX endpoint that returns an HTML fragment.
+
+        Some endpoints (e.g. /api/company/{id}/peers/) only accept POST with
+        Django's CSRF header, taken from the session's csrftoken cookie.
+        """
+        await self._ensure_client()
+        url = urljoin(BASE_URL, path)
+        if not self._client.cookies.get("csrftoken"):
+            await self._get(BASE_URL + "/")  # any page sets the csrftoken cookie
+        resp = await self._request(
+            "POST",
+            url,
+            headers={**DEFAULT_HEADERS, "X-Requested-With": "XMLHttpRequest",
+                     "X-CSRFToken": self._client.cookies.get("csrftoken", "")},
+        )
+        resp.raise_for_status()
         return resp.text
 
     async def get_json(self, path: str, params: Optional[dict] = None) -> dict | list:

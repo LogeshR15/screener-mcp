@@ -410,8 +410,9 @@ async def get_shareholding(symbol: str, quarters: int = SHAREHOLDING_QUARTERS) -
 async def peers_data(page: CompanyPage) -> tuple[dict, list[str], str | None]:
     """Peer table → (data, missing, reason)."""
     # Since Dec 2026 Screener renders the peer table in the page itself; the
-    # old AJAX endpoint (GET /api/company/{warehouse_id}/peers/) now answers
-    # 405. Read the inline table first and keep the AJAX call as a fallback.
+    # old AJAX endpoint (/api/company/{warehouse_id}/peers/) now answers 405
+    # to GET and needs POST + CSRF. Read the inline table first and keep the
+    # endpoint as a fallback.
     peers, insights = parse_peers_inline(page.html)
     warnings: list[str] = []
     if not peers:
@@ -419,7 +420,7 @@ async def peers_data(page: CompanyPage) -> tuple[dict, list[str], str | None]:
         if warehouse_id:
             try:
                 client = await get_client()
-                peers = parse_peers_ajax(await client.get_html(f"/api/company/{warehouse_id}/peers/"))
+                peers = parse_peers_ajax(await client.post_html(f"/api/company/{warehouse_id}/peers/"))
             except Exception as e:
                 warnings.append(f"Screener's peer endpoint failed ({type(e).__name__}).")
     if not peers:

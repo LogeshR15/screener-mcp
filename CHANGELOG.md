@@ -27,15 +27,22 @@
   interest coverage, FCF margin and cash conversion.
 
 ### Fixed
-- **Peer comparison failed with HTTP 405.** Screener now renders the peer
-  table inside the company page and its old AJAX endpoint rejects requests.
-  `get_peer_comparison` (and `get_full_analysis`) read the inline table first
-  and keep the endpoint only as a fallback. The table's industry-specific KPI
-  columns (e.g. BFSI mix and attrition for IT services) come through, with
-  their descriptions in `data.industry_kpi_columns`.
-- **Sector benchmark not found** (`compare_to_sector` mapped TCS to no
-  index): Screener's breadcrumb changed from "Sector › Industry" to
-  "Broad Industry › Industry". Both are now read.
+- **Peer comparison failed with HTTP 405** (`get_peer_comparison`,
+  `get_full_analysis`). Screener now renders the peer table inside the company
+  page, and its old AJAX endpoint only accepts POST with a CSRF token. The
+  inline table is read first; the endpoint is kept as a fallback and now sent
+  as a POST. Company names no longer include tooltip text, and rows under
+  "Other similar companies" (which lack the industry KPI cells) no longer shift
+  CMP / market cap / ROCE into the wrong columns. The industry-specific KPI
+  columns come through with their descriptions in
+  `data.industry_kpi_columns`. (#22, #25)
+- **Sector benchmark not found** (`compare_to_sector` mapped TCS to no index):
+  Screener's breadcrumb changed from "Sector › Industry" to
+  "Broad Industry › Industry". Both are now read. (#22)
+- **`search_market_commentary` always failed** with a `TypeError` from a stray
+  argument in the tool wrapper. (#25)
+- **README:** the first `[ai]` install can outlast Claude Code's connection
+  check; added a pre-download step and the `MCP_TIMEOUT` workaround. (#25)
 - **Consolidated → standalone fallback stopped working** for companies without
   subsidiaries (e.g. MSUMI), so the overview came back with price, market cap
   and every ratio missing. Screener now fills their consolidated page with
