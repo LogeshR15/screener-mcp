@@ -5,7 +5,7 @@ Tools exposed to Claude (30 total):
   search_company              — find a company by name or symbol
   get_company_overview        — key ratios, about, price data
   get_financials              — P&L / Balance Sheet / Cash Flow / Ratios history (incl. P/E, P/B, ROE, D/E)
-  get_quarterly_results       — last 8 quarters of results
+  get_quarterly_results       — quarterly results (8 by default, up to all the page shows)
   get_shareholding_pattern    — holding trends by category, promoter group and pledge assessment
   get_peer_comparison         — peer comparison table
   compare_companies           — 2-6 companies side by side (JSON + interactive dashboard)
@@ -23,7 +23,7 @@ Tools exposed to Claude (30 total):
   get_document_list           — list annual reports and earnings call transcripts
   ask_company_research        — semantic search over annual reports / earnings calls (all, one type, or one document)
   search_market_commentary    — semantic search for a question across multiple companies' indexed documents
-  get_company_announcements   — NSE corporate announcements, incl. credit and ESG rating actions
+  get_company_announcements   — NSE corporate announcements, incl. credit and ESG rating actions and corporate actions
   get_bulk_deals              — NSE bulk deals by company, by investor name, or both
   get_insider_trading         — SEBI PIT promoter/KMP/designated-person trade disclosures
   get_commodity_prices        — international benchmark price + exposed Indian companies
@@ -409,8 +409,12 @@ async def get_forward_outlook(symbol: str, days: int = 180, include_earnings_cal
     """
     Forward-looking inputs in one call, instead of extrapolating trailing data:
 
-      1. Analyst estimates — current and next fiscal-year EPS and revenue
-         consensus (low/high, growth, analyst count) and forward P/E.
+      1. Analyst estimates — EPS and revenue consensus (low/high, growth,
+         analyst count) for the current and next fiscal year (with forward
+         P/E) and the current and next quarter. Each period has a
+         revision_trend: consensus EPS now vs 7/30/60/90 days ago and how
+         many analysts revised up or down. earnings_surprises lists the last
+         4 quarters' reported EPS vs the consensus (beat / miss / in line).
       2. Order wins — NSE filings in the last `days` announcing orders,
          contracts, LoAs, with rupee values stated in the headline summed.
       3. Capex & expansion — filings about new capacity, plants, commissioning.
@@ -423,6 +427,10 @@ async def get_forward_outlook(symbol: str, days: int = 180, include_earnings_cal
     symbol: NSE/BSE symbol or company name
     days: filing look-back (30-730, default 180)
     include_earnings_call: set False to skip the transcript step (faster)
+
+    Examples:
+      get_forward_outlook("BEL")
+      get_forward_outlook("TCS", include_earnings_call=False)   # estimates + filings only
     """
     return await _safe(_get_forward_outlook, ctx)(symbol, days, include_earnings_call)
 
@@ -485,7 +493,7 @@ async def compare_to_sector(symbol: str, days: int = 30, benchmark: str = "") ->
 
 
 @mcp.tool(annotations=_read_only("Get Recent News"))
-async def get_recent_news(symbol: str, days: int = 14, limit: int = 20) -> dict[str, Any]:
+async def get_recent_news(symbol: str, days: int = 14, limit: int = 20, event_type: str = "") -> dict[str, Any]:
     """
     Recent news headlines about a company (Google News, Indian edition).
 
@@ -495,15 +503,23 @@ async def get_recent_news(symbol: str, days: int = 14, limit: int = 20) -> dict[
     management moves, price hikes, regulatory news. For the company's own
     exchange filings use get_company_announcements instead.
 
+    Each headline is tagged with event_type and importance (high / medium /
+    low) by keyword rules; data.by_event_type counts them. Event types:
+    regulatory_legal, results, m_and_a, management_change, credit_rating
+    (high); broker_call, order_win, fund_raise, dividend_buyback,
+    capex_expansion (medium); stock_move, other (low).
+
     symbol: NSE/BSE symbol or company name
     days: look-back window (1-90, default 14)
     limit: max headlines (default 20)
+    event_type: optional — return only headlines of this type
 
     Examples:
       get_recent_news("TMPV")
       get_recent_news("Garden Reach", days=30)
+      get_recent_news("ADANIENT", days=90, event_type="regulatory_legal")
     """
-    return await _safe(_get_recent_news)(symbol, days, limit)
+    return await _safe(_get_recent_news)(symbol, days, limit, event_type)
 
 
 @mcp.tool(annotations=_read_only("Get Analyst Targets"))
@@ -583,6 +599,7 @@ async def get_financials(
     statement: str = "profit_loss",
     financial_type: str = "consolidated",
     years: int = 5,
+    view: str = "values",
 ) -> dict[str, Any]:
     """
     Get financial statements for a company, as numbers (₹ Cr unless the
@@ -601,30 +618,49 @@ async def get_financials(
                          P/B. data.row_sources says where each row comes from.
     financial_type: "consolidated" or "standalone"
     years: number of fiscal years (default 5, max 12) — TTM is never counted
+    view: "values" (default) or "common_size" — the P&L as % of sales, or the
+          balance sheet as % of total assets (profit_loss / balance_sheet only)
+
+    profit_loss and cash_flow also return data.derived, computed from the
+    statements: net margin % and interest coverage (EBIT ÷ interest) for the
+    P&L; FCF margin % and cash conversion (CFO ÷ net profit) for cash flow.
+    Years where a metric can't be computed (no interest, a loss) are null.
+
+    Examples:
+      get_financials("TCS")
+      get_financials("ASIANPAINT", "balance_sheet", view="common_size")
+      get_financials("TITAN", "cash_flow", years=10)
     """
     valid = {"profit_loss", "balance_sheet", "cash_flow", "ratios"}
     if statement not in valid:
         return error_envelope(f"Invalid statement type '{statement}'. Choose from: {', '.join(sorted(valid))}", "invalid_input")
-    return await _safe(_get_financials)(symbol, statement, financial_type, years)
+    return await _safe(_get_financials)(symbol, statement, financial_type, years, view)
 
 
 @mcp.tool(annotations=_read_only("Get Quarterly Results"))
-async def get_quarterly_results(symbol: str, financial_type: str = "consolidated") -> dict[str, Any]:
+async def get_quarterly_results(symbol: str, financial_type: str = "consolidated", quarters: int = 8) -> dict[str, Any]:
     """
-    Get the last 8 quarters of results for a company.
-
-    Shows: Revenue, Expenses, Operating Profit, OPM%, Net Profit, EPS
-    Useful for identifying quarter-on-quarter growth trends and seasonality.
+    Get quarterly results for a company: Revenue, Expenses, Operating
+    Profit, OPM%, Net Profit, EPS. Useful for quarter-on-quarter trends,
+    year-on-year comparison of the same quarter, and seasonality.
 
     symbol: NSE/BSE symbol (e.g., "TCS", "WIPRO", "MARUTI")
+    financial_type: "consolidated" (default) or "standalone"
+    quarters: how many recent quarters (default 8, max 20). Screener's page
+              usually has 12-13; if it has fewer than asked, data.quarters_note
+              says how many.
+
+    Examples:
+      get_quarterly_results("TCS")
+      get_quarterly_results("MARUTI", quarters=12)
     """
-    return await _safe(_get_quarterly)(symbol, financial_type)
+    return await _safe(_get_quarterly)(symbol, financial_type, quarters)
 
 
 @mcp.tool(annotations=_read_only("Get Shareholding Pattern"))
-async def get_shareholding_pattern(symbol: str) -> dict[str, Any]:
+async def get_shareholding_pattern(symbol: str, quarters: int = 8) -> dict[str, Any]:
     """
-    Shareholding pattern for the last 8 quarters, with the analysis:
+    Shareholding pattern for recent quarters (8 by default), with the analysis:
 
       - rows: Promoter / FII / DII / Government / Public %, shareholder count
       - trends: per category — latest %, change over the window and over the
@@ -637,12 +673,14 @@ async def get_shareholding_pattern(symbol: str) -> dict[str, Any]:
         flagged — small pledges may not be); or not_applicable (no promoter)
 
     symbol: NSE/BSE symbol
+    quarters: how many recent quarters (default 8, max 20; the page usually
+              has about 12 — data.quarters_note says if it has fewer)
 
     Examples:
       get_shareholding_pattern("ZEEL")
-      get_shareholding_pattern("ITC")
+      get_shareholding_pattern("ITC", quarters=12)
     """
-    return await _safe(_get_shareholding)(symbol)
+    return await _safe(_get_shareholding)(symbol, quarters)
 
 
 @mcp.tool(annotations=_read_only("Get Peer Comparison"))
@@ -840,8 +878,14 @@ async def get_company_announcements(
               | "credit_rating" (CRISIL/ICRA/CARE/India Ratings actions — a
                 debt-quality check) | "esg_rating" (ESG scores, which NSE files
                 under "Credit Rating" too)
+              | "corporate_actions" — dividends (interim / final / special,
+                ₹ per share), bonuses, splits, buybacks, rights and demergers
+                with ex and record dates, from NSE's corporate-actions feed.
+                Also returns upcoming actions and dividend per share totalled
+                by fiscal year.
     days: how many days to look back (default 30; 730 for the rating
-          categories, since rating actions come once or twice a year; max 3650)
+          categories, since rating actions come once or twice a year; 1825 for
+          corporate_actions; max 3650)
 
     An NSE failure is returned as an error (upstream_unavailable), never as
     an empty list — an empty list means NSE really has no such filings.
@@ -850,6 +894,7 @@ async def get_company_announcements(
       get_company_announcements("INFY", "results", 90)
       get_company_announcements("RELIANCE", "credit_rating")
       get_company_announcements("HDFCBANK", "dividend")
+      get_company_announcements("ITC", "corporate_actions", 3650)   # 10 years of dividends
     """
     return await _safe(_get_announcements)(symbol, category, days)
 

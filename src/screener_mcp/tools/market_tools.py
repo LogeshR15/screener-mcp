@@ -22,6 +22,7 @@ import httpx
 
 from ..core.company_page import fetch_company_page
 from ..core.envelope import ToolError, ToolResult
+from ..core.news_classify import EVENT_TYPES, classify_headline
 from ..core.numbers import to_number
 from ..core.yahoo import YahooError, get_yahoo_client, raw
 from ..parsers.company import parse_overview
@@ -124,19 +125,32 @@ async def fetch_news(query: str, days: int) -> list[dict]:
     return items
 
 
-async def get_recent_news(symbol: str, days: int = 14, limit: int = 20) -> ToolResult:
+async def get_recent_news(symbol: str, days: int = 14, limit: int = 20, event_type: str = "") -> ToolResult:
     days = max(1, min(int(days or 14), 90))
     limit = max(1, min(int(limit or 20), 50))
+    event_type = (event_type or "").strip().lower()
+    if event_type and event_type not in EVENT_TYPES:
+        raise ToolError(f"Unknown event_type '{event_type}'. Choose from: {', '.join(EVENT_TYPES)}",
+                        "invalid_input", valid=EVENT_TYPES)
     page = await fetch_company_page(symbol, "standalone")
     ov = parse_overview(page.html)
     name = ov.get("name") or page.symbol
     query = _news_query(name, ov.get("nse_code"))
     fetched = await fetch_news(query, days)
     items = [it for it in fetched if _mentions_company(it["title"], name, ov.get("nse_code"))]
+    for it in items:
+        it["event_type"], it["importance"] = classify_headline(it["title"])
+    by_type: dict[str, int] = {}
+    for it in items:
+        by_type[it["event_type"]] = by_type.get(it["event_type"], 0) + 1
+    on_topic = len(items)
+    if event_type:
+        items = [it for it in items if it["event_type"] == event_type]
 
     warnings = list(page.warnings)
     if not items:
-        warnings.append(f"No news headlines found in the last {days} days (the feed responded normally).")
+        what = f"'{event_type}' headlines" if event_type else "news headlines"
+        warnings.append(f"No {what} found in the last {days} days (the feed responded normally).")
     return ToolResult(
         data={
             "symbol": page.symbol,
@@ -144,11 +158,16 @@ async def get_recent_news(symbol: str, days: int = 14, limit: int = 20) -> ToolR
             "days": days,
             "query": query,
             "count": len(items),
-            "dropped_off_topic": len(fetched) - len(items),
+            "dropped_off_topic": len(fetched) - on_topic,
+            "event_type_filter": event_type or None,
+            "by_event_type": by_type,
+            "high_importance": sum(1 for it in items if it["importance"] == "high"),
             "articles": items[:limit],
             "source_note": ("Headlines aggregated by Google News from third-party publishers — verify "
                             "important claims at the source. For official company filings use "
                             "get_company_announcements."),
+            "classification_note": ("event_type and importance come from keyword rules on the headline "
+                                    "alone — a guide for triage, not a reading of the article."),
         },
         warnings=warnings,
         meta=page.meta,

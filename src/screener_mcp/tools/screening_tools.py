@@ -166,7 +166,7 @@ Stock screening on Screener.in requires a free account. To enable it:
 - `search_company("name")` — search for any company
 - `get_company_overview("SYMBOL")` — full key ratios
 - `get_financials("SYMBOL")` — P&L, balance sheet, cash flow
-- `get_quarterly_results("SYMBOL")` — last 8 quarters
+- `get_quarterly_results("SYMBOL")` — recent quarters (8 by default)
 - `get_shareholding_pattern("SYMBOL")` — promoter/FII/DII trends
 - `compare_companies(["ITC", "HINDUNILVR"])` — side-by-side comparison
 """

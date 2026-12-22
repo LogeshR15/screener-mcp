@@ -134,6 +134,25 @@ class NSEClient:
             for item in items
         ]
 
+    async def get_corporate_actions(self, symbol: str, from_date: str, to_date: str) -> list[dict]:
+        """Dividends, bonuses, splits, buybacks, rights and demergers with ex and
+        record dates. Dates are DD-MM-YYYY. Raises NSEError on failure."""
+        data = await self.get_json(
+            "/api/corporates-corporateActions",
+            params={"index": "equities", "symbol": symbol.upper(), "from_date": from_date, "to_date": to_date},
+        )
+        items = data.get("data", []) if isinstance(data, dict) else (data or [])
+        return [
+            {
+                "subject": " ".join((item.get("subject") or "").split()),
+                "ex_date": item.get("exDate") or "",
+                "record_date": item.get("recDate") or "",
+                "face_value": item.get("faceVal") or "",
+                "series": item.get("series") or "",
+            }
+            for item in items
+        ]
+
     async def _get_bulk_deals_for_day(self, date_str: str, symbol: str = None) -> list[dict]:
         params = {"optionType": "bulk_deals", "from": date_str, "to": date_str}
         if symbol:
